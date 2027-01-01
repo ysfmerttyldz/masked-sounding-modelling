@@ -5,6 +5,7 @@
 <p align="center">Yusuf Mert Yıldız<br>Hacettepe University</p>
 
 <p align="center">
+  <a href="https://doi.org/10.5281/zenodo.25871216"><img alt="DOI: 10.5281/zenodo.25871216" src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25871216-1f6fc5"></a>
   <a href="LICENSE"><img alt="Code licence: MIT" src="https://img.shields.io/badge/code-MIT-1f6fc5"></a>
   <a href="LICENSE-CC-BY-4.0.txt"><img alt="Weights and results licence: CC BY 4.0" src="https://img.shields.io/badge/weights_and_results-CC_BY_4.0-1f6fc5"></a>
   <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-555555">
@@ -136,15 +137,16 @@ The data of other authors are not included. The training soundings, gravity, pub
 
 ## Citation
 
-The paper is in preparation. Until it is available, please cite this repository.
+The paper is in preparation. Until it is available, please cite the archived version of this repository at Zenodo.
 
 ```bibtex
-@misc{yildiz2027masked,
-  author = {Y{\i}ld{\i}z, Yusuf Mert},
-  title  = {Correcting Regional Depth Errors in Seafloor Maps Between Ship Tracks},
-  year   = {2027},
-  note   = {Code, trained weights and results},
-  url    = {https://github.com/ysfmerttyldz/masked-sounding-modelling}
+@misc{yildiz2027software,
+  author    = {Y{\i}ld{\i}z, Yusuf Mert},
+  title     = {Masked Sounding Modelling: code, trained weights and results for correcting regional depth errors in seafloor maps (Version 1.0.0)},
+  year      = {2027},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25871216},
+  url       = {https://doi.org/10.5281/zenodo.25871216}
 }
 ```
 
