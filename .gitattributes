@@ -1,4 +1,6 @@
+* text=auto eol=lf
 *.pt binary
 *.npz binary
 *.npy binary
 *.nc binary
+*.png binary

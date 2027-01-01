@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this code, the weights or the results, please cite it as below."
+type: software
+title: "Masked Sounding Modelling: code, trained weights and results for correcting regional depth errors in seafloor maps"
+authors:
+  - family-names: Yıldız
+    given-names: Yusuf Mert
+    affiliation: Hacettepe University
+date-released: 2027-01-01
+url: "https://github.com/ysfmerttyldz/masked-sounding-modelling"
+license: MIT

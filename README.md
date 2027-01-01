@@ -1,114 +1,153 @@
-# Masked sounding modelling of the regional depth of the seafloor
+<h1 align="center">Masked Sounding Modelling</h1>
 
-Code, trained weights and results of the paper by Yusuf Mert Yıldız (Hacettepe University). The method learns from hidden soundings to predict the regional depth, which is the part of the depth that changes over hundreds of kilometres. It then replaces this part in a published map and keeps the detail of the map:
+<p align="center"><b>Correcting Regional Depth Errors in Seafloor Maps Between Ship Tracks</b></p>
 
-    d_new = d - G*d + G*z
+<p align="center">Yusuf Mert Yıldız<br>Hacettepe University</p>
 
-Here d is the published depth, z is the depth predicted by the network, and G is a Gaussian filter with half gain at 135 km.
+<p align="center">
+  <a href="LICENSE"><img alt="Code licence: MIT" src="https://img.shields.io/badge/code-MIT-1f6fc5"></a>
+  <a href="LICENSE-CC-BY-4.0.txt"><img alt="Weights and results licence: CC BY 4.0" src="https://img.shields.io/badge/weights_and_results-CC_BY_4.0-1f6fc5"></a>
+  <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-555555">
+  <img alt="PyTorch 2.11" src="https://img.shields.io/badge/pytorch-2.11-555555">
+</p>
 
-**Where to use it.** We recommend the correction only between 75°S and 20°N, and only more than 25 km from a sounding. Closer to soundings the improvement is small. Between 20°N and 75°N an improvement is not shown, and north of 75°N the published mean is better than the main network. For use we recommend the plain U-Net (`plain_unet_1.pt`), which is simpler than the full method and performs similarly in the tests.
+<p align="center">
+  <a href="#results">Results</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#where-to-use-it">Where to use it</a> ·
+  <a href="#trained-networks">Trained networks</a> ·
+  <a href="docs/reproduce.md">Full guide</a> ·
+  <a href="#citation">Citation</a>
+</p>
 
-## Contents
+Most of the seafloor has never been measured by a ship, and its depth is predicted from satellite gravity. Recent global models lose accuracy far from ships, mainly because of the **regional depth**, which is the average level of a wide area. Masked sounding modelling hides a part of the ship soundings and trains a network to recover them from the remaining soundings, gravity and geological maps. The network then replaces only the regional depth of a published map, so the detail of the map is kept.
 
-| Folder or file | Content |
-|---|---|
-| `reproduce.py` | Recomputes the main results from `results/block_errors.csv` in about a minute |
-| `code/` | Scripts for data preparation, training, tests and figures |
-| `code/apply.py`, `correct_map.py`, `make_grid.py` | Easy access to the trained networks |
-| `weights/` | 15 trained networks; `names.json` gives the file name that the scripts expect |
-| `inputs/` | Fixed choices: sites, folds, track patterns, half A of the public test set, blind test cells |
-| `results/` | Squared errors per block and our regional depth, at the points of the three tests and on a global grid |
+<p align="center"><img src="figures/method.png" width="850" alt="Training on hidden soundings, and replacement of the regional depth of a published map"></p>
 
-## 1. Check the main results
+The correction is
 
-    pip install numpy
-    python reproduce.py
+$$d_{\mathrm{new}} = d - G{\ast}d + G{\ast}\hat{z}$$
 
-This gives an improvement of the mean of five published models beyond 25 km of 16.0% on half B of the public test set, 11.9% on the blind test and 16.4% on the new cruises (6.9% without the cruise SO308/1). The ends of the intervals can differ from the paper by a few tenths, because the random draws are different. Points at 75° latitude or higher are not in this file.
+where $d$ is the published depth, $\hat{z}$ is the depth predicted by the network, and $G$ is a Gaussian filter with half gain at 135 km.
 
-## 2. Use the regional depth without running a network
+## Results
 
-`results/regional_depth_global.nc` holds the regional depth of the plain U-Net on a grid of 5 arc minutes between 75°S and 75°N, the distance to the nearest cell with a training sounding, and a field `recommended`, which is 1 where we recommend the correction. To correct a map, filter it with the same Gaussian filter, subtract the result and add `regional_depth`. Land should keep its height during the filtering. Interpolate linearly between the cells of the grid. Used in this way, the grid reduces the error of the mean of five models beyond 25 km from 136.8 to 119.9 m on the blind test and from 187.9 to 165.5 m on the new cruises, which is the same as with the network itself.
+Our regional depth reduces the error of the mean of five published models in all three tests. The table gives the RMSE below 75° latitude at points more than 25 km from a training sounding, with 95% intervals over blocks of 3°.
 
-The files `regional_depth_blind.npz` and `regional_depth_cruises.npz` hold our regional depth at the test points with their positions. `regional_depth_public.npz` follows the order of the points in `GEBCO.xyz` of the public benchmark.
+| Test | Mean of five models | With our regional depth | Improvement |
+|:--|:-:|:-:|:-:|
+| Public test set, half B | 174 m | **146 m** | 16.0% [9.9, 21.7] |
+| Blind test | 137 m | **121 m** | 11.9% [8.3, 15.5] |
+| New cruises | 188 m | **157 m** | 16.4% [11.3, 21.6] |
+| New cruises without SO308/1 | 113 m | **105 m** | 6.9% [2.0, 11.8] |
 
-## 3. Prepare the data
+The improvement is larger farther from the soundings, whereas simpler sources of the regional depth, such as kriging or boosted trees, do not improve the published mean.
 
-The data of other authors are not included and have their own terms of use. All scripts are started from the folder `code`, which needs the folders `data`, `bench` and `raw`.
+<p align="center"><img src="figures/results.png" width="850" alt="Improvement in the three tests, and comparison with other sources of the regional depth"></p>
 
-    cd code
-    mkdir data bench raw
-    cp ../inputs/*.npy data/
-    python get.py topo_ship.nc grav_SWOT_01.nc vgg_SWOT_01.nc topo_low.nc UON_DNN.nc SIO_DNN.nc MEAN.nc GEBCO.xyz
-    mv bench/topo_ship.nc data/
+The improvement is not the same everywhere. It is shown south of 20°N, but not farther north.
 
-`get.py` downloads the files of the public benchmark from Figshare (https://doi.org/10.6084/m9.figshare.30971977) and checks them. About 6.6 GB are needed. Three further files go to `raw`: the marine gravity `grav_34.1.nc`, the sediment thickness `GlobSed-v3.nc` and the crustal age `age.2020.1.GTS2012.1m.nc`. Their sources are given in the paper.
+<p align="center"><img src="figures/map.png" width="850" alt="Change of the RMSE on the map and improvement by latitude"></p>
 
-    python prep.py            # 5 arc-minute inputs, data/g5.npz
-    python prep4.py           # SWOT gravity, data/swot5.npz
+<details>
+<summary><b>More results: new cruises and ways of training</b></summary>
+<br>
 
-These two files and `data/donors.npy` are enough to run a network. For the public test, continue with
+On the cruise SO308/1 in the southern Indian Ocean, our regional depth brings the map closer to the measured depth. Most of the gain on the new cruises comes from this cruise, and on two of the nine cruises the error increases slightly.
 
-    python bdist.py           # test points and their distance to the training soundings
-    python bench1.py UON_DNN
-    python bench1.py SIO_DNN topo_low
-    python meanprep.py MEAN data/mean_pub.npz
-    python bmodel.py
-    python cells3.py
+<p align="center"><img src="figures/cruise.png" width="850" alt="Section of the cruise SO308/1 and RMSE of nine cruises"></p>
 
-The blind test needs the GEBCO_2026 grid and its type identifier grid as GeoTIFF, saved as `gebco26/depth.zip` and `gebco26/tid.zip`. The raw soundings of the new cruises are downloaded from PANGAEA by `pang_list.py`, `pang_count.py`, `pang_cover.py` and `pang_get.py`.
+Hiding the soundings is important. When nothing is hidden, the same type of network does not improve the published mean on any of the three tests. The result is less clear on the new cruises without SO308/1, where two of these networks also improve the mean.
 
-## 4. Run a trained network
+<p align="center"><img src="figures/train.png" width="850" alt="Improvement of the published mean by the way of training"></p>
 
-An NVIDIA GPU is needed. We used an RTX 3060 with 12 GB.
+</details>
 
-    python correct_map.py bench/MEAN.nc new.nc -42 -40 -130 -127
+## Quick start
 
-This corrects the regional depth of a map in one area (latitudes first, then longitudes) with the plain U-Net. `make_grid.py` writes the global grid of section 2. In Python:
+**Check the main results.** This needs only NumPy and takes about a minute. The ends of the intervals can differ from the paper by a few tenths, because the random draws are different.
 
-    import msn
-    from apply import load_network, regional_depth
-    z = regional_depth(load_network("../weights/plain_unet_1.pt"), msn.Data(), lat, lon)
+```bash
+pip install numpy
+python reproduce.py
+```
 
-The test scripts expect the weights in `data` under the names in `weights/names.json`, for example `masked_sounding_main.pt` as `data/msn_final_s0.pt`.
+**Use the regional depth without a network.** The file [`results/regional_depth_global.nc`](results/regional_depth_global.nc) holds the regional depth of the plain U-Net between 75°S and 75°N on a grid of 5 arc minutes. Filter your map with the same Gaussian filter, subtract the result, and add `regional_depth`, interpolated linearly. Land should keep its height during the filtering. The field `recommended` is 1 where we recommend the correction. Used in this way, the grid achieves the same error as the network itself.
 
-## 5. Train the networks
+**Correct a map with a trained network.** This needs an NVIDIA GPU and the input data, which are prepared as described in the [full guide](docs/reproduce.md). The example corrects the area between 42°S and 40°S and between 130°W and 127°W.
 
-Training has two steps. In the first, no sounding within 600 km of the development sites is used, and in the second all training soundings are used. The development sites are made with `gen3.py dev PART 10` and `masks.py dev PART` for parts 0 to 9.
+```bash
+pip install -r requirements.txt
+cd code
+python correct_map.py bench/MEAN.nc corrected.nc -42 -40 -130 -127
+```
 
-| Network | First step | Second step |
-|---|---|---|
-| Full method, main | `dev4.py main 5000 B=16` | `final4.py` |
-| Full method, repeats (s = 11, 12) | `dev4.py r$s 5000 B=16 seed=$s` | `final5.py $s` |
-| Plain U-Net (s = 0, 1) | `dev5.py simple5k_$s 5000 B=16 'mask="random"' reg=False att=False seed=$s` | `final_simple.py $s` |
-| Plain U-Net without circles | `nogap.py dev5.py gsimple5k_$s 5000 B=16 'mask="none"' reg=False att=False seed=$s` | `nogap.py final_nogap.py $s` |
-| Nothing hidden | `nohide.py dev5.py gsees5k_$s 5000 B=16 'mask="none"' reg=False att=False seed=$s` | `nohide.py final_nohide.py $s` |
-| Standard training | `standard.py dev5.py std5k_$s 5000 B=16 'mask="none"' reg=False att=False seed=$s` | `standard.py final_standard.py $s` |
-| Smooth map, soundings hidden | `smooth.py hide dev5.py smB5k_$s 5000 B=16 'mask="random"' reg=False att=False seed=$s` | `smooth.py hide final_smooth.py smB $s random` |
-| Smooth map, nothing hidden | `smooth.py all dev5.py smA5k_$s 5000 B=16 'mask="none"' reg=False att=False seed=$s` | `smooth.py all final_smooth.py smA $s none` |
+The regional depth at any position is also available in Python, from the folder `code`:
 
-A new training does not give exactly the same weights, because some GPU operations are not deterministic.
+```python
+import msn
+from apply import load_network, regional_depth
 
-## 6. Which script belongs to which result
+network = load_network("../weights/plain_unet_1.pt")
+depth = regional_depth(network, msn.Data(), lat=[-41.0], lon=[-128.5])
+```
 
-These are the scripts of the study as they were used, so they are short and dense, and some read the output of others. Scripts that are not listed are checks or helpers.
+## Where to use it
 
-| Result | Scripts |
-|---|---|
-| Model, loss and training | `msn.py` |
-| Gaps on held-out sites, ablations | `gen3.py`, `masks.py`, `dev4.py`, `dev6.py`, `dev4rep.py`, `conf4.py`, `conf4rep.py` |
-| Public test set | `bench6.py`, `bench9.py`, `score_net.py`, `score_rep.py`, `full.py`, `full75.py` |
-| Blind test | `newpts.py`, `newpts2.py`, `blindpred.py`, `blinddepth.py`, `blindpub.py`, `blindscore.py` |
-| New cruises | `rawmb.py`, `pang_cells.py`, `pang_pred.py`, `pang_score.py`, `pang_nets.py` |
-| Spline, kriging, trees, regression kriging, bias | `classic*.py`, `reskrig*.py`, `rk_*.py`, `trees*.py`, `bias.py`, `pang_classic.py` |
-| Ways of training, spread of the targets | `std_test.py`, `sm_test.py`, `nohide_test.py`, `nogaps_test.py`, `targets.py`, `targets_control.py` |
-| Latitude, oceans and settings | `ci_all.py`, `basin.py`, `northsouth.py`, `groups.py`, `match.py` |
-| One system for the whole ocean | `regional.py`, `local.py`, `fuse_prep.py`, `fuse1.py`, `system.py` |
-| Transparent Earth | `te_*.py` (needs the code and weights of its authors) |
-| Figures | `figs8.py` |
+> [!IMPORTANT]
+> We recommend the correction only between **75°S and 20°N**, and only more than **25 km** from a sounding.
 
-## Data and licence
+Closer to soundings the improvement is small. Between 20°N and 75°N no improvement is shown, and north of 75°N the method increases the error, so the published depth should be kept in both regions. Caution is also needed where the sediment is thicker than 1 km. The corrected maps are not suitable for navigation.
 
-The results are derived from the public benchmark on Figshare, the GEBCO_2026 grid and multibeam data sets at PANGAEA. Please cite these sources as in the paper.
+## Trained networks
 
-Licence: to be added by the author.
+For use we recommend the plain U-Net, which is simpler than the full method and performs similarly in the tests.
+
+| File in `weights/` | Network | Trainings |
+|:--|:--|:-:|
+| `plain_unet_*` | **Plain U-Net, recommended for use** | 2 |
+| `masked_sounding_*` | Full method with attention, track patterns and regional loss; `main` gives the main results | 3 |
+| `plain_unet_no_circles_*` | Plain U-Net trained without circular gaps | 2 |
+| `control_standard_training_*` | Gravity, geology and the wide map as input, nothing hidden | 2 |
+| `control_nothing_hidden_*` | Soundings as input, nothing hidden | 2 |
+| `control_smooth_map_hidden_*` | Smooth map of the visible soundings as input | 2 |
+| `control_smooth_map_nothing_hidden_*` | Smooth map of all soundings as input | 2 |
+
+## Repository
+
+```text
+reproduce.py      main results from the squared errors per block
+code/             data preparation, training, tests and figures
+  apply.py          regional depth at any position
+  correct_map.py    correction of a map in one area
+  make_grid.py      global grid of the regional depth
+weights/          15 trained networks
+inputs/           sites, folds, track patterns and cells of the blind test
+results/          errors per block, and our regional depth at the test points and on a grid
+figures/          figures of this page
+docs/             full guide from the raw data to the tests
+```
+
+In `results/`, the files for the blind test and the new cruises contain the positions of the points, and `regional_depth_public.npz` follows the order of `GEBCO.xyz` in the public benchmark. Most scripts in `code/` are given as they were used in the study. The [full guide](docs/reproduce.md) lists which script belongs to which result.
+
+## Data
+
+The data of other authors are not included. The training soundings, gravity, published models and public test points come from the [public benchmark on Figshare](https://doi.org/10.6084/m9.figshare.30971977), the blind test from the GEBCO_2026 grid, and the new cruises from multibeam data sets at PANGAEA. Please cite these sources when you use the results.
+
+## Citation
+
+The paper is in preparation. Until it is available, please cite this repository.
+
+```bibtex
+@misc{yildiz2027masked,
+  author = {Y{\i}ld{\i}z, Yusuf Mert},
+  title  = {Correcting Regional Depth Errors in Seafloor Maps Between Ship Tracks},
+  year   = {2027},
+  note   = {Code, trained weights and results},
+  url    = {https://github.com/ysfmerttyldz/masked-sounding-modelling}
+}
+```
+
+## Licence
+
+The code is released under the [MIT Licence](LICENSE). The trained weights and the files in `inputs/` and `results/` are released under [CC BY 4.0](LICENSE-CC-BY-4.0.txt). The figures belong to the paper and are not covered by these licences. Data of other authors keep their own terms.
