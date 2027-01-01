@@ -6,8 +6,11 @@ authors:
   - family-names: Yıldız
     given-names: Yusuf Mert
     affiliation: Hacettepe University
-version: 1.0.1
+version: 1.0.2
 date-released: 2027-01-01
-doi: 10.5281/zenodo.25871215
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25871215
+    description: all versions
 url: "https://github.com/ysfmerttyldz/masked-sounding-modelling"
 license: MIT

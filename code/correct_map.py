@@ -6,7 +6,7 @@ usage: python correct_map.py map.nc out.nc LATMIN LATMAX LONMIN LONMAX [weights]
 
 The map must be a global grid with depths below sea level as negative numbers,
 with latitude and longitude increasing and longitude from -180. Only points in
-the recommended area are changed: between 75 S and 20 N, 25 to 242 km from a
+the recommended area are changed: between 75 S and 20 N, 25 to 133 km from a
 training sounding, and with a predicted regional depth below sea level. The
 option --all corrects every sea point, which is not recommended. Gaps of the
 map are filled with bench/SIO_DNN.nc before the filtering, as in the paper.
@@ -54,8 +54,9 @@ if use.any():
 
 o = netCDF4.Dataset(dst, "w")
 o.createDimension("lat", len(i)); o.createDimension("lon", len(j))
-o.createVariable("lat", "f8", ("lat",))[:] = lat[i]
-o.createVariable("lon", "f8", ("lon",))[:] = lon[j]
+for n, v, s, u in (("lat", lat[i], "latitude", "degrees_north"), ("lon", lon[j], "longitude", "degrees_east")):
+    c = o.createVariable(n, "f8", (n,)); c[:] = v
+    c.standard_name, c.units = s, u
 for key, values, text in (("z", new, "depth with the corrected regional part (m)"), ("change", new - depth, "change of the published depth (m)")):
     w = o.createVariable(key, "f4", ("lat", "lon"), zlib=True, fill_value=np.nan)
     w[:] = values; w.long_name = text

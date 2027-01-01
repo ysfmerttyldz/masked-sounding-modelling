@@ -14,8 +14,8 @@ from scipy.spatial import cKDTree
 
 import msn                      # network, inputs and training (the file used in the paper)
 
-WINDOW_DEG = 0.6                # one window is centred in every cell of 0.6 degrees
-MIN_KM, MAX_KM = 25, 242        # distance to a training sounding: the improvement is shown from 25 km on, and the blind test ends at 242 km
+WINDOW_DEG = 0.6                # distance between the centres of neighbouring windows
+MIN_KM, MAX_KM = 25, 133        # distance to a training sounding: the improvement is shown from 25 km on, and the blind test south of 20 N ends at 133 km
 NORTH = 20                      # northern limit of the recommended area
 LAT5, LON5 = -80 + (np.arange(1920) + .5) / 12, -180 + (np.arange(4320) + .5) / 12
 OTHER_INPUTS = ("control_standard", "control_smooth", "msn_fstd", "msn_fsm")
@@ -32,16 +32,29 @@ def load_network(path):
 
 
 def window_cells(lat, lon):
-    """Group the points by cells of 0.6 degrees. Returns the centres and the points of each."""
+    """The four windows around every point and their weights.
+
+    The weights change linearly between the window centres, so that the result has
+    no steps. Returns the centres, the order of the (point, window) pairs, the start
+    of each window in this order, and the weights of the pairs.
+    """
     r = WINDOW_DEG
-    a = np.floor((lat + 80) / r).astype(np.int64)
-    b = np.floor((lon + 180) / (r / np.cos(np.radians((a + .5) * r - 80)))).astype(np.int64)
-    key, inv = np.unique(a * 10000 + b, return_inverse=True)
+    u = (lat + 80) / r - .5
+    key, weight = [], []
+    for da in (0, 1):
+        a = np.floor(u).astype(np.int64) + da
+        wa = np.where(da, u - np.floor(u), 1 - u + np.floor(u))
+        n = np.round(360 * np.cos(np.radians((a + .5) * r - 80)) / r).astype(np.int64)      # windows in this row
+        v = (lon + 180) / 360 * n - .5
+        for db in (0, 1):
+            key.append(a * 10000 + (np.floor(v).astype(np.int64) + db) % n)
+            weight.append(wa * np.where(db, v - np.floor(v), 1 - v + np.floor(v)))
+    key, inv = np.unique(np.concatenate(key), return_inverse=True)
     order = np.argsort(inv, kind="stable")
     start = np.r_[0, np.cumsum(np.bincount(inv))]
     clat = (key // 10000 + .5) * r - 80
-    clon = (key % 10000 + .5) * r / np.cos(np.radians(clat)) - 180
-    return np.c_[clat, clon], order, start
+    clon = (key % 10000 + .5) * 360 / np.round(360 * np.cos(np.radians(clat)) / r) - 180
+    return np.c_[clat, clon], order, start, np.concatenate(weight)
 
 
 def window_position(centre, lat, lon):
@@ -94,19 +107,25 @@ def recommended(lat, distance, depth):
     return (np.asarray(lat) > -75) & (np.asarray(lat) < NORTH) & (distance > MIN_KM) & (distance <= MAX_KM) & (depth < 0)
 
 
-def regional_depth(net, data, lat, lon, batch=20, log=0):
-    """Regional depth G*z of our network (m, negative below sea level) at the points."""
+def read_windows(maps, lat, lon, batch, log=0):
+    """Weighted mean of the four windows around every point. `maps` gives the maps of some centres."""
     lat, lon = np.asarray(lat, "f8"), np.asarray(lon, "f8")
-    centres, order, start = window_cells(lat, lon)
-    out = np.full(len(lat), np.nan, "f4")
+    centres, order, start, weight = window_cells(lat, lon)
+    out = np.zeros(len(lat))
     for q in range(0, len(centres), batch):
-        maps = msn.predict(net, data, centres[q:q + batch], None, B=batch)[0]
+        m = maps(centres[q:q + batch])
         for h, s in enumerate(range(q, min(q + batch, len(centres)))):
             k = order[start[s]:start[s + 1]]
-            out[k] = map_coordinates(maps[h], window_position(centres[s], lat[k], lon[k]), order=1, mode="nearest")
+            p = k % len(lat)                        # every point occurs at most once in a window
+            out[p] += weight[k] * map_coordinates(m[h], window_position(centres[s], lat[p], lon[p]), order=1, mode="nearest")
         if log and (q // batch) % log == 0:
             print(q, "of", len(centres), "windows", flush=True)
-    return out
+    return out.astype("f4")
+
+
+def regional_depth(net, data, lat, lon, batch=20, log=0):
+    """Regional depth G*z of our network (m, negative below sea level) at the points."""
+    return read_windows(lambda c: msn.predict(net, data, c, None, B=batch)[0], lat, lon, batch, log)
 
 
 @torch.no_grad()
@@ -114,21 +133,16 @@ def published_regional_depth(data, grid5, lat, lon, batch=20):
     """Regional depth G*d of a published map, given as its averages on the 5 arc-minute grid.
 
     Gaps must be filled before, because an empty cell would otherwise count as a depth of 0 m."""
-    lat, lon = np.asarray(lat, "f8"), np.asarray(lon, "f8")
     g = torch.tensor(grid5, device=msn.dev)
-    centres, order, start = window_cells(lat, lon)
-    out = np.full(len(lat), np.nan, "f4")
-    for q in range(0, len(centres), batch):
-        c = torch.tensor(centres[q:q + batch], dtype=torch.float32, device=msn.dev)
-        i, j, ok = data.idx(c)
+
+    def maps(centres):
+        i, j, ok = data.idx(torch.tensor(centres, dtype=torch.float32, device=msn.dev))
         z = torch.where(ok, data.full[i, j], 9e4)
         land = (z > 0) & (z < 8e4)
         x = torch.where(land, z, g[i, j]).float()
         if torch.isnan(x[ok]).any():
             raise ValueError("the map has gaps in this area, fill them first (see correct_map.py)")
         x = torch.nan_to_num(x)                    # only cells beyond 80 degrees are left
-        low = msn.gauss(F.pad(x[:, None], (80,) * 4, mode="replicate"), msn.SIG)[:, 0, 80:-80, 80:-80].cpu().numpy()
-        for h, s in enumerate(range(q, min(q + batch, len(centres)))):
-            k = order[start[s]:start[s + 1]]
-            out[k] = map_coordinates(low[h], window_position(centres[s], lat[k], lon[k]), order=1, mode="nearest")
-    return out
+        return msn.gauss(F.pad(x[:, None], (80,) * 4, mode="replicate"), msn.SIG)[:, 0, 80:-80, 80:-80].cpu().numpy()
+
+    return read_windows(maps, lat, lon, batch)

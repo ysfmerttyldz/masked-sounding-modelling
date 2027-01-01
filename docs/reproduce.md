@@ -60,7 +60,7 @@ These are the scripts of the study as they were used, so they are short and dens
 | Model, loss and training | `msn.py` |
 | Gaps on held-out sites, ablations | `gen3.py`, `masks.py`, `dev4.py`, `dev6.py`, `dev4rep.py`, `conf4.py`, `conf4rep.py` |
 | Public test set | `full.py`, `full75.py`, `score_net.py`, `score_rep.py`, `bench6.py`, `bench9.py` |
-| Squared errors per block | `block_errors.py` |
+| Squared errors per block, also for the comparisons | `block_errors.py` |
 | Blind test | `newpts.py`, `newpts2.py`, `blindpred.py`, `blinddepth.py`, `blindpub.py`, `blindscore.py` |
 | New cruises | `rawmb.py`, `pang_cells.py`, `pang_pred.py`, `pang_score.py`, `pang_nets.py` |
 | Spline, kriging, trees, regression kriging, bias | `classic*.py`, `reskrig*.py`, `rk_*.py`, `trees*.py`, `bias.py`, `pang_classic.py` |

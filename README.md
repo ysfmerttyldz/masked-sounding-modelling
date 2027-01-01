@@ -29,20 +29,20 @@ The correction is
 
 $$d_{\mathrm{new}} = d - G{\ast}d + G{\ast}\hat{z}$$
 
-where $d$ is the published depth, $\hat{z}$ is the depth predicted by the network, and $G$ is a Gaussian filter with half gain at 135 km.
+where $d$ is the published depth, $\hat{z}$ is the depth predicted by the network, and $G$ is a Gaussian filter that reduces waves with a **wavelength** of 135 km to half. Its standard deviation is 25.3 km, so 135 km is not the width of the kernel.
 
 ## Results
 
-Our regional depth reduces the error of the mean of five published models in all three tests. The table gives the RMSE below 75° latitude at points more than 25 km from a training sounding, with 95% intervals over blocks of 3°.
+Our regional depth reduces the error of the mean of five published models in all three tests. The table gives the RMSE below 75° latitude at points more than 25 km from a training sounding, with 95% intervals over blocks of 3°. The full method is the main result of the paper, because it was fixed before the tests. The plain U-Net is simpler, and its first training, `plain_unet_1`, is used for the global grid.
 
-| Test | Mean of five models | With our regional depth | Improvement |
-|:--|:-:|:-:|:-:|
-| Public test set, half B | 174 m | **146 m** | 16.0% [9.9, 21.7] |
-| Blind test | 137 m | **121 m** | 11.9% [8.3, 15.5] |
-| New cruises | 188 m | **157 m** | 16.4% [11.3, 21.6] |
-| New cruises without SO308/1 | 113 m | **105 m** | 6.9% [2.0, 11.8] |
+| Test | Mean of five models | Full method | Improvement | Plain U-Net | Improvement |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| Public test set, half B | 174 m | 146 m | 16.0% [9.9, 21.7] | 142 m | 18.4% [12.4, 23.8] |
+| Blind test | 137 m | 121 m | 11.9% [8.3, 15.5] | 120 m | 12.3% [8.8, 15.8] |
+| New cruises | 188 m | 157 m | 16.4% [11.3, 21.6] | 166 m | 11.9% [3.8, 19.9] |
+| New cruises without SO308/1 | 113 m | 105 m | 6.9% [2.0, 11.8] | 104 m | 7.8% [0.4, 14.0] |
 
-The improvement is larger farther from the soundings, whereas simpler sources of the regional depth, such as kriging or boosted trees, do not improve the published mean.
+The improvement is larger farther from the soundings, whereas simpler sources of the regional depth, such as kriging or boosted trees, do not improve the published mean on the public and blind tests. `reproduce.py` also prints these comparisons.
 
 <p align="center"><img src="figures/results.png" width="850" alt="Improvement in the three tests, and comparison with other sources of the regional depth"></p>
 
@@ -66,16 +66,16 @@ Hiding the soundings is important. When nothing is hidden, the same type of netw
 
 ## Quick start
 
-**Check the main results.** This needs only NumPy and takes about a minute. The ends of the intervals can differ from the paper by a few tenths, because the random draws are different.
+**Check the results.** This script prints the main results, the comparison with other sources of the regional depth and the ways of training. It needs only NumPy and takes about a minute. The ends of the intervals can differ from the paper by a few tenths, because the random draws are different.
 
 ```bash
 pip install numpy
 python reproduce.py
 ```
 
-**Use the regional depth without a network.** The file [`results/regional_depth_global.nc`](results/regional_depth_global.nc) holds the regional depth of the plain U-Net between 75°S and 75°N on a grid of 5 arc minutes. Filter your map with the same Gaussian filter, subtract the result, and add `regional_depth`, interpolated linearly. Land should keep its height during the filtering. The field `recommended` is 1 where we recommend the correction, and other cells should not be used. Used in this way, the grid achieves the same error as the network itself.
+**Use the regional depth without a network.** The file [`results/regional_depth_global.nc`](results/regional_depth_global.nc) holds the regional depth of the plain U-Net between 75°S and 75°N on a grid of 5 arc minutes. Filter your map with the same Gaussian filter (standard deviation 25.3 km), subtract the result, and add `regional_depth`, interpolated linearly. Land should keep its height during the filtering. The field `recommended` is 1 where we recommend the correction, and other cells should not be used. Used in this way, the grid achieves the same error as the network itself.
 
-**Correct a map with a trained network.** This needs an NVIDIA GPU and the input data, which are prepared as described in the [full guide](docs/reproduce.md). The example corrects the area between 42°S and 40°S and between 130°W and 127°W. Only points in the recommended area are changed, unless the option `--all` is given, so a small step can appear at the edge of this area. Gaps of the map are filled with the SIO model before the filtering, as in the paper.
+**Correct a map with a trained network.** This needs an NVIDIA GPU and the input data, which are prepared as described in the [full guide](docs/reproduce.md). The example corrects the area between 42°S and 40°S and between 130°W and 127°W. Only points in the recommended area are changed, unless the option `--all` is given, so a step can appear at the edge of this area. The correction has a median size of about 30 m there, but it can exceed 100 m, and a smooth transition is advisable for a continuous map. Gaps of the map are filled with the SIO model before the filtering, as in the paper.
 
 ```bash
 pip install -r requirements.txt
@@ -96,9 +96,9 @@ depth = regional_depth(network, msn.Data(), lat=[-41.0], lon=[-128.5])
 ## Where to use it
 
 > [!IMPORTANT]
-> We recommend the correction only between **75°S and 20°N**, and only **25 to 242 km** from a training sounding. This is about 7% of the ocean below 75° latitude.
+> We recommend the correction only between **75°S and 20°N**, and only **25 to 133 km** from a training sounding. This is about 7% of the ocean below 75° latitude.
 
-Closer to soundings the improvement is small, and the blind test contains no point farther than 242 km. The limit at 20°N was chosen on the same test data, so it is exploratory. Between 20°N and 75°N no improvement is shown, and north of 75°N the method increases the error, so the published depth should be kept in both regions. Caution is also needed where the sediment is thicker than 1 km. The gain is also uneven. Most of it comes from a small number of blocks, and the median improvement of a block is about 4%. The corrected maps are not suitable for navigation.
+Closer to soundings the improvement is small, and south of 20°N the blind test contains no point farther than 133 km. The limit at 20°N was chosen on the same test data, so it is exploratory. Between 20°N and 75°N no improvement is shown, and north of 75°N the method increases the error, so the published depth should be kept in both regions. Caution is also needed where the sediment is thicker than 1 km. The gain is also uneven. Most of it comes from a small number of blocks, and the median improvement of a block is about 4%. The corrected maps are not suitable for navigation.
 
 ## Trained networks
 
@@ -131,7 +131,7 @@ figures/          figures of this page
 docs/             full guide from the raw data to the tests
 ```
 
-In `results/`, the files for the blind test and the new cruises contain the positions of the points, and `regional_depth_public.npz` follows the order of `GEBCO.xyz` in the public benchmark. Most scripts in `code/` are given as they were used in the study. The [full guide](docs/reproduce.md) lists which script belongs to which result.
+In `results/`, the files for the blind test and the new cruises contain the positions of the points, and `regional_depth_public.npz` follows the order of `GEBCO.xyz` in the public benchmark. Most scripts in `code/` are given as they were used in the study. The tests of the paper use one window per cell of 0.6°, which leaves small steps between the cells. `apply.py` and the global grid therefore use the weighted mean of four overlapping windows. This removes the steps, and the error on the blind test and the new cruises does not increase. The [full guide](docs/reproduce.md) lists which script belongs to which result.
 
 ## Data
 
@@ -145,12 +145,12 @@ The data of other authors are not included. The training soundings, gravity, pub
 
 ## Citation
 
-The paper is in preparation. Until it is available, please cite the archived version of this repository at Zenodo.
+The paper is in preparation. Until it is available, please cite the archive of this repository at Zenodo. The DOI below stands for all versions, and the page at Zenodo also gives the DOI of each single version.
 
 ```bibtex
 @misc{yildiz2027software,
   author    = {Y{\i}ld{\i}z, Yusuf Mert},
-  title     = {Masked Sounding Modelling: code, trained weights and results for correcting regional depth errors in seafloor maps (Version 1.0.1)},
+  title     = {Masked Sounding Modelling: code, trained weights and results for correcting regional depth errors in seafloor maps},
   year      = {2027},
   publisher = {Zenodo},
   doi       = {10.5281/zenodo.25871215},

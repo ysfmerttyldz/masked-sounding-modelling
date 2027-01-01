@@ -28,15 +28,16 @@ use = (sea & recommended(LA, dist, z)).astype("i1")
 
 o = netCDF4.Dataset(out, "w")
 o.title = "Regional depth of the seafloor from masked sounding modelling (plain U-Net)"
-o.version = "1.0.1"
-o.comment = "Use it only where recommended = 1. Replace the regional part of a map with the same Gaussian filter (half gain at 135 km)."
+o.version = "1.0.2"
+o.comment = "Use it only where recommended = 1. Replace the regional part of a map with the same Gaussian filter (half gain at a wavelength of 135 km, standard deviation 25.3 km)."
 o.createDimension("lat", int(keep.sum())); o.createDimension("lon", 4320)
 for n, v in (("lat", LAT5[keep]), ("lon", LON5)):
-    o.createVariable(n, "f8", (n,))[:] = v
+    c = o.createVariable(n, "f8", (n,)); c[:] = v
+    c.standard_name, c.units = {"lat": ("latitude", "degrees_north"), "lon": ("longitude", "degrees_east")}[n]
 for n, v, t, u in (("regional_depth", np.round(z, 1), "regional depth, negative below sea level", "m"), ("distance", np.round(dist, 1), "distance to the nearest cell with a training sounding", "km")):
     w = o.createVariable(n, "f4", ("lat", "lon"), zlib=True, complevel=6, fill_value=np.nan)
     w[:] = v[keep]; w.long_name = t; w.units = u
 w = o.createVariable("recommended", "i1", ("lat", "lon"), zlib=True); w[:] = use[keep]
-w.long_name = "1 at sea between 75 S and 20 N, 25 to 242 km from a training sounding, with a regional depth below sea level"
+w.long_name = "1 at sea between 75 S and 20 N, 25 to 133 km from a training sounding, with a regional depth below sea level"
 o.close()
 print("grid written", out, "recommended cells", int(use.sum()))
