@@ -33,14 +33,18 @@ where $d$ is the published depth, $\hat{z}$ is the depth predicted by the networ
 
 ## Results
 
-Our regional depth reduces the error of the mean of five published models in all three tests. The table gives the RMSE below 75° latitude at points more than 25 km from a training sounding, with 95% intervals over blocks of 3°. The full method is the main result of the paper, because it was fixed before the tests. The plain U-Net is simpler, and its first training, `plain_unet_1`, is used for the global grid.
+Our regional depth reduces the error of the mean of five published models in all three tests. The table gives the RMSE below 75° latitude at points more than 25 km from a training sounding, with 95% intervals over blocks of 3°. The full method is the main result of the paper, because it was fixed before the tests. The plain U-Net is simpler, and its first training, `plain_unet_1`, is used for the global grid. Bold marks the lowest error of each test, and the second lowest is underlined.
 
-| Test | Mean of five models | Full method | Improvement | Plain U-Net | Improvement |
+| Test | Mean of five models ↓ | Full method ↓ | Improvement | Plain U-Net ↓ | Improvement |
 |:--|:-:|:-:|:-:|:-:|:-:|
-| Public test set, half B | 174 m | 146 m | 16.0% [9.9, 21.7] | 142 m | 18.4% [12.4, 23.8] |
-| Blind test | 137 m | 121 m | 11.9% [8.3, 15.5] | 120 m | 12.3% [8.8, 15.8] |
-| New cruises | 188 m | 157 m | 16.4% [11.3, 21.6] | 166 m | 11.9% [3.8, 19.9] |
-| New cruises without SO308/1 | 113 m | 105 m | 6.9% [2.0, 11.8] | 104 m | 7.8% [0.4, 14.0] |
+| Public test set, half B | 174 m | <ins>146 m</ins> | 16.0% [9.9, 21.7] | **142 m** | **18.4%** [12.4, 23.8] |
+| Blind test | 137 m | <ins>121 m</ins> | 11.9% [8.3, 15.5] | **120 m** | **12.3%** [8.8, 15.8] |
+| New cruises | 188 m | **157 m** | **16.4%** [11.3, 21.6] | <ins>166 m</ins> | 11.9% [3.8, 19.9] |
+| New cruises without SO308/1 | 113 m | <ins>105 m</ins> | 6.9% [2.0, 11.8] | **104 m** | **7.8%** [0.4, 14.0] |
+
+The figure shows the error of the mean of five models before the correction and after it with the full method.
+
+<p align="center"><img src="figures/errors.png" width="650" alt="RMSE of the mean of five models and of our network: 137 and 121 m on the blind test, 188 and 157 m on the new cruises, 174 and 146 m on half B of the public test set"></p>
 
 The improvement is larger farther from the soundings, whereas simpler sources of the regional depth, such as kriging or boosted trees, do not improve the published mean on the public and blind tests. `reproduce.py` also prints these comparisons. In panel b below, our network has 16.3% on half B instead of 16.0%, because this bar uses only the cells that were selected for the comparison with kriging.
 
