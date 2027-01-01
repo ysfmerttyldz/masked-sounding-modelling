@@ -5,7 +5,7 @@
 <p align="center">Yusuf Mert Yıldız<br>Hacettepe University</p>
 
 <p align="center">
-  <a href="https://doi.org/10.5281/zenodo.25871216"><img alt="DOI: 10.5281/zenodo.25871216" src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25871216-1f6fc5"></a>
+  <a href="https://doi.org/10.5281/zenodo.25871215"><img alt="DOI: 10.5281/zenodo.25871215" src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25871215-1f6fc5"></a>
   <a href="LICENSE"><img alt="Code licence: MIT" src="https://img.shields.io/badge/code-MIT-1f6fc5"></a>
   <a href="LICENSE-CC-BY-4.0.txt"><img alt="Weights and results licence: CC BY 4.0" src="https://img.shields.io/badge/weights_and_results-CC_BY_4.0-1f6fc5"></a>
   <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-555555">
@@ -73,9 +73,9 @@ pip install numpy
 python reproduce.py
 ```
 
-**Use the regional depth without a network.** The file [`results/regional_depth_global.nc`](results/regional_depth_global.nc) holds the regional depth of the plain U-Net between 75°S and 75°N on a grid of 5 arc minutes. Filter your map with the same Gaussian filter, subtract the result, and add `regional_depth`, interpolated linearly. Land should keep its height during the filtering. The field `recommended` is 1 where we recommend the correction. Used in this way, the grid achieves the same error as the network itself.
+**Use the regional depth without a network.** The file [`results/regional_depth_global.nc`](results/regional_depth_global.nc) holds the regional depth of the plain U-Net between 75°S and 75°N on a grid of 5 arc minutes. Filter your map with the same Gaussian filter, subtract the result, and add `regional_depth`, interpolated linearly. Land should keep its height during the filtering. The field `recommended` is 1 where we recommend the correction, and other cells should not be used. Used in this way, the grid achieves the same error as the network itself.
 
-**Correct a map with a trained network.** This needs an NVIDIA GPU and the input data, which are prepared as described in the [full guide](docs/reproduce.md). The example corrects the area between 42°S and 40°S and between 130°W and 127°W.
+**Correct a map with a trained network.** This needs an NVIDIA GPU and the input data, which are prepared as described in the [full guide](docs/reproduce.md). The example corrects the area between 42°S and 40°S and between 130°W and 127°W. Only points in the recommended area are changed, unless the option `--all` is given, so a small step can appear at the edge of this area. Gaps of the map are filled with the SIO model before the filtering, as in the paper.
 
 ```bash
 pip install -r requirements.txt
@@ -96,9 +96,9 @@ depth = regional_depth(network, msn.Data(), lat=[-41.0], lon=[-128.5])
 ## Where to use it
 
 > [!IMPORTANT]
-> We recommend the correction only between **75°S and 20°N**, and only more than **25 km** from a sounding.
+> We recommend the correction only between **75°S and 20°N**, and only **25 to 242 km** from a training sounding. This is about 7% of the ocean below 75° latitude.
 
-Closer to soundings the improvement is small. Between 20°N and 75°N no improvement is shown, and north of 75°N the method increases the error, so the published depth should be kept in both regions. Caution is also needed where the sediment is thicker than 1 km. The corrected maps are not suitable for navigation.
+Closer to soundings the improvement is small, and the blind test contains no point farther than 242 km. The limit at 20°N was chosen on the same test data, so it is exploratory. Between 20°N and 75°N no improvement is shown, and north of 75°N the method increases the error, so the published depth should be kept in both regions. Caution is also needed where the sediment is thicker than 1 km. The gain is also uneven. Most of it comes from a small number of blocks, and the median improvement of a block is about 4%. The corrected maps are not suitable for navigation.
 
 ## Trained networks
 
@@ -113,6 +113,8 @@ For use we recommend the plain U-Net, which is simpler than the full method and 
 | `control_nothing_hidden_*` | Soundings as input, nothing hidden | 2 |
 | `control_smooth_map_hidden_*` | Smooth map of the visible soundings as input | 2 |
 | `control_smooth_map_nothing_hidden_*` | Smooth map of all soundings as input | 2 |
+
+The networks `control_standard_*` and `control_smooth_*` need other inputs, so `load_network` refuses them. They are used with `standard.py` and `smooth.py`. The plain U-Net gives no uncertainty, because its second output was not trained.
 
 ## Repository
 
@@ -135,6 +137,12 @@ In `results/`, the files for the blind test and the new cruises contain the posi
 
 The data of other authors are not included. The training soundings, gravity, published models and public test points come from the [public benchmark on Figshare](https://doi.org/10.6084/m9.figshare.30971977), the blind test from the GEBCO_2026 grid, and the new cruises from multibeam data sets at PANGAEA. Please cite these sources when you use the results.
 
+| Cruise | Data set | Cruise | Data set | Cruise | Data set |
+|:--|:--|:--|:--|:--|:--|
+| SO308/1 | [PANGAEA.977768](https://doi.org/10.1594/PANGAEA.977768) | SO308/2 | [PANGAEA.977770](https://doi.org/10.1594/PANGAEA.977770) | M205 | [PANGAEA.979686](https://doi.org/10.1594/PANGAEA.979686) |
+| M211 | [PANGAEA.988014](https://doi.org/10.1594/PANGAEA.988014) | M217/1 | [PANGAEA.997178](https://doi.org/10.1594/PANGAEA.997178) | M217/3 | [PANGAEA.998355](https://doi.org/10.1594/PANGAEA.998355) |
+| PS145/2 | [PANGAEA.974531](https://doi.org/10.1594/PANGAEA.974531) | PS146 | [PANGAEA.981060](https://doi.org/10.1594/PANGAEA.981060) | PS151 | [PANGAEA.989350](https://doi.org/10.1594/PANGAEA.989350) |
+
 ## Citation
 
 The paper is in preparation. Until it is available, please cite the archived version of this repository at Zenodo.
@@ -142,11 +150,11 @@ The paper is in preparation. Until it is available, please cite the archived ver
 ```bibtex
 @misc{yildiz2027software,
   author    = {Y{\i}ld{\i}z, Yusuf Mert},
-  title     = {Masked Sounding Modelling: code, trained weights and results for correcting regional depth errors in seafloor maps (Version 1.0.0)},
+  title     = {Masked Sounding Modelling: code, trained weights and results for correcting regional depth errors in seafloor maps (Version 1.0.1)},
   year      = {2027},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.25871216},
-  url       = {https://doi.org/10.5281/zenodo.25871216}
+  doi       = {10.5281/zenodo.25871215},
+  url       = {https://doi.org/10.5281/zenodo.25871215}
 }
 ```
 

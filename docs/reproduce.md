@@ -14,7 +14,7 @@ python get.py topo_ship.nc grav_SWOT_01.nc vgg_SWOT_01.nc topo_low.nc UON_DNN.nc
 mv bench/topo_ship.nc data/
 ```
 
-`get.py` downloads the files of the public benchmark from Figshare (https://doi.org/10.6084/m9.figshare.30971977) and checks them. About 6.6 GB are needed. Three further files go to `raw`: the marine gravity `grav_34.1.nc`, the sediment thickness `GlobSed-v3.nc` and the crustal age `age.2020.1.GTS2012.1m.nc`. Their sources are given in the paper.
+`get.py` downloads the files of the public benchmark from Figshare (https://doi.org/10.6084/m9.figshare.30971977) and checks them. About 6.6 GB are needed. Three further files go to `raw`: the marine gravity `grav_34.1.nc`, the sediment thickness `GlobSed-v3.nc` and the crustal age `age.2020.1.GTS2012.1m.nc`. They come from Sandwell et al. (2021, Advances in Space Research), Straume et al. (2019, Geochemistry, Geophysics, Geosystems) and Seton et al. (2020, Geochemistry, Geophysics, Geosystems).
 
 ```bash
 python prep.py            # 5 arc-minute inputs, data/g5.npz
@@ -32,11 +32,11 @@ python bmodel.py
 python cells3.py
 ```
 
-The blind test needs the GEBCO_2026 grid and its type identifier grid as GeoTIFF, saved as `gebco26/depth.zip` and `gebco26/tid.zip`. The raw soundings of the new cruises are downloaded from PANGAEA by `pang_list.py`, `pang_count.py`, `pang_cover.py` and `pang_get.py`.
+The blind test needs the GEBCO_2026 grid and its type identifier grid as GeoTIFF, saved as `gebco26/depth.zip` and `gebco26/tid.zip`. The cells of the blind test are given in `inputs/new26_blind.npy`, as positions in the output of `newpts.py`. The blocks of half A of the public test are given in `inputs/halfA.npy`. The code that selected these two files is not included. The raw soundings of the new cruises are downloaded from PANGAEA by `pang_list.py`, `pang_count.py`, `pang_cover.py` and `pang_get.py`.
 
 ## 2. Train the networks
 
-Training has two steps. In the first, no sounding within 600 km of the development sites is used, and in the second all training soundings are used. The development sites are made with `gen3.py dev PART 10` and `masks.py dev PART` for parts 0 to 9.
+Training has two steps. In the first, no sounding within 600 km of the development sites is used, and in the second all training soundings are used. The boosted trees that `gen3.py` needs are trained first with `models.py PART` for parts 0 to 3. The development sites are made with `gen3.py dev PART 10` and `masks.py dev PART` for parts 0 to 9.
 
 | Network | First step | Second step |
 |---|---|---|
@@ -53,13 +53,14 @@ The test scripts expect the weights in `data` under the names in `weights/names.
 
 ## 3. Which script belongs to which result
 
-These are the scripts of the study as they were used, so they are short and dense, and some read the output of others. Scripts that are not listed are checks or helpers.
+These are the scripts of the study as they were used, so they are short and dense, and some read the output of others. Scripts that are not listed are checks or helpers. The main result of the public test comes from `full.py`. The earlier script `bench6.py` also reads `data/f4pts.npz`, a result of a first network that is not included, so it cannot be run from this archive.
 
 | Result | Scripts |
 |---|---|
 | Model, loss and training | `msn.py` |
 | Gaps on held-out sites, ablations | `gen3.py`, `masks.py`, `dev4.py`, `dev6.py`, `dev4rep.py`, `conf4.py`, `conf4rep.py` |
-| Public test set | `bench6.py`, `bench9.py`, `score_net.py`, `score_rep.py`, `full.py`, `full75.py` |
+| Public test set | `full.py`, `full75.py`, `score_net.py`, `score_rep.py`, `bench6.py`, `bench9.py` |
+| Squared errors per block | `block_errors.py` |
 | Blind test | `newpts.py`, `newpts2.py`, `blindpred.py`, `blinddepth.py`, `blindpub.py`, `blindscore.py` |
 | New cruises | `rawmb.py`, `pang_cells.py`, `pang_pred.py`, `pang_score.py`, `pang_nets.py` |
 | Spline, kriging, trees, regression kriging, bias | `classic*.py`, `reskrig*.py`, `rk_*.py`, `trees*.py`, `bias.py`, `pang_classic.py` |
