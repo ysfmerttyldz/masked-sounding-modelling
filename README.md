@@ -2,7 +2,7 @@
 
 <p align="center"><b>Correcting Regional Depth Errors in Seafloor Maps Between Ship Tracks</b></p>
 
-<p align="center">Yusuf Mert Yıldız<br>Hacettepe University</p>
+<p align="center">Yusuf Mert Yıldız<br>Hacettepe University<br><i>Independent research</i></p>
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.25871215"><img alt="DOI: 10.5281/zenodo.25871215" src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25871215-1f6fc5"></a>
