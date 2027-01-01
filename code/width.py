@@ -1,0 +1,14 @@
+# filter width of the replaced regional depth and raw output of the network; half A only, every third window
+from msn import *; import msn; from scipy.ndimage import map_coordinates
+D=Data(); xy=np.load("bench/gebco.npy",mmap_mode="r"); d=np.load("bench/dist.npy"); k=np.where(d>=25)[0]; p=np.asarray(xy[k]).astype("f8"); M=np.load("data/mean_pub.npz"); blk=lambda la,lo:np.floor((la+80)/3).astype(int)*1000+np.floor((lo+180)/(3/np.cos(np.radians((np.floor((la+80)/3)+.5)*3-80)))).astype(int); b=blk(p[:,1],p[:,0]); z=np.isin(b,np.load("data/halfA.npy"))&(abs(p[:,1])<75); k,p,b=k[z],p[z],b[z]; MP=M["p"][k]
+sio=np.load("data/sio5.npy"); g=M["g"]; G=torch.tensor(np.where(np.isfinite(g),g,sio),device=dev).float(); m=Net(28).to(dev,memory_format=torch.channels_last).eval(); m.load_state_dict(torch.load("data/msn_final_s0.pt"))
+r=.6; a=np.floor((p[:,1]+80)/r).astype(int); c=np.floor((p[:,0]+180)/(r/np.cos(np.radians((a+.5)*r-80)))).astype(int); u,inv=np.unique(a.astype(np.int64)*10000+c,return_inverse=True); la=(u//10000+.5)*r-80; lo=(u%10000+.5)*r/np.cos(np.radians(la))-180; use=np.arange(0,len(u),3); W=(50,80,135,200,300); T=np.full((len(W)+1,len(k)),np.nan); C=np.c_[la,lo]
+S={w:w*math.sqrt(math.log(2)/2)/math.pi/H for w in W}
+for q in range(0,len(use),20):
+    cb=C[use[q:q+20]]; msn.SIG=1e-3; raw=torch.tensor(predict(m,D,cb,None,B=20)[0],device=dev)
+    with torch.no_grad(): i,j,ok=D.idx(torch.tensor(cb,dtype=torch.float32,device=dev)); zz=torch.where(ok,D.full[i,j],9e4); x=raw-torch.where((zz>0)&(zz<8e4),zz,torch.nan_to_num(G[i,j])); L=torch.stack([gauss(F.pad(x[:,None],(80,)*4,mode="replicate"),S[w])[:,0,80:-80,80:-80] for w in W]+[raw]).cpu().numpy()
+    for h,s in enumerate(use[q:q+20]):
+        t=np.where(inv==s)[0]; f0=np.radians(la[s]); f1=np.radians(p[t,1]); dl=np.radians(p[t,0]-lo[s]); cc=np.arccos(np.clip(np.sin(f0)*np.sin(f1)+np.cos(f0)*np.cos(f1)*np.cos(dl),-1,1)); kk=np.where(cc<1e-9,1,cc/np.maximum(np.sin(cc),1e-12))*6371; co=[kk*(np.cos(f0)*np.sin(f1)-np.sin(f0)*np.cos(f1)*np.cos(dl))/10+80,kk*np.cos(f1)*np.sin(dl)/10+80]
+        for e in range(len(L)): T[e,t]=map_coordinates(L[e,h],co,order=1,mode="nearest")
+E={"mean of five":MP-p[:,2],**{f"{w} km":MP+T[e]-p[:,2] for e,w in enumerate(W)},"raw output":T[-1]-p[:,2]}; f=np.isfinite(np.stack(list(E.values()))).all(0); ub,bi=np.unique(b[f],return_inverse=True); I=np.random.default_rng(0).integers(0,len(ub),(3000,len(ub))); Q={n:np.bincount(bi,e[f]**2) for n,e in E.items()}; print(f.sum(),"points",len(ub),"blocks, half A beyond 25 km")
+for n,s in Q.items(): h=np.sqrt(s[I].sum(1)/f[f].sum())-np.sqrt(Q["135 km"][I].sum(1)/f[f].sum()); print(f"{n:14} {np.sqrt(s.sum()/f.sum()):.1f} m, minus 135 km {np.sqrt(s.sum()/f.sum())-np.sqrt(Q['135 km'].sum()/f.sum()):+.1f} [{np.quantile(h,.025):.1f}, {np.quantile(h,.975):.1f}]")

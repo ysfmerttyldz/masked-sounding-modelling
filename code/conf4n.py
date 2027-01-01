@@ -1,0 +1,3 @@
+from msn import *   # as conf4.py, but without SWOT gravity
+S=np.load("data/sites_new.npy"); fo=np.load("data/fold_new.npy"); te=np.where(fo<4)[0]; D=Data(S[te,:2]); m=train(D,5000,B=16,grav="noswot",tag="confn",log=1000); torch.save(m.state_dict(),"data/msn_confn.pt")
+R=[np.load(f"data/real_new_{p}.npz") for p in range(10)]; s=np.concatenate([r["s"] for r in R]).astype(int); mk=np.concatenate([np.load(f"data/mask_new_{p}.npz")["m"] for p in range(10)]); k=np.where(np.isin(s,te))[0]; V=np.unpackbits(mk[k],axis=1)[:,:161*161].reshape(-1,161,161)[:,:160,:160].astype(bool); P,U=predict(m,D,S[s[k],:2],V,grav="noswot"); q=(D.R<=50).cpu().numpy(); np.savez("data/conf4n.npz",i=k,p=P[:,q],u=U[:,q]); print("RESULT conf without SWOT done")

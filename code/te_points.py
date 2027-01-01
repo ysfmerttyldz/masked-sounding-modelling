@@ -1,0 +1,7 @@
+# fixed query points for Transparent Earth (seed 0); no error is computed here
+import numpy as np,pyarrow.parquet as pq
+t=pq.ParquetFile("te_data/tables/data/benchmarks/bath2/paper1_gebco_test_ge4km.parquet").read().to_pandas(); x=np.load("bench/gebco.npy",mmap_mode="r"); d=np.load("bench/dist.npy"); i=t.source_row_index.to_numpy(); print("depth_m unique",np.unique(t.depth_m)[:5],"row index matches ours:",np.abs(np.asarray(x[i[:200000]])-t[["lon","lat","bathymetry_m"]].to_numpy()[:200000]).max(),"distance diff",np.quantile(abs(d[i]-t.nearest_workshop_training_distance_km),(.5,.999)))
+r=np.random.default_rng(0); la=np.asarray(x[:,1]); z=abs(la)<75; c=np.sort(r.choice(i,10000,replace=False)); a=np.sort(r.choice(np.where(z&(d>=25))[0],40000,replace=False)); b=np.sort(r.choice(np.where(z&(d>=10)&(d<25))[0],10000,replace=False))
+B=np.load("data/new26_cells.npz"); K=np.load("data/new26_blind.npy"); yb=np.load("data/blind_y.npz")["y"]; q=np.where((B["d"][K]>=25)&(yb<0))[0]; q=np.sort(r.choice(q,min(20000,len(q)),replace=False)); C=np.load("data/pang_cells.npz"); w=np.where((C["d"]>=25)&(C["d"]<400))[0]
+S=np.r_[np.zeros(len(c)),np.ones(len(a)),np.full(len(b),2),np.full(len(q),3),np.full(len(w),4)].astype("i1"); idx=np.r_[c,a,b,q,w]; L=np.r_[x[c,1],x[a,1],x[b,1],B["la"][K][q],C["la"][w]].astype("f8"); O=np.r_[x[c,0],x[a,0],x[b,0],B["lo"][K][q],C["lo"][w]].astype("f8"); y=np.r_[x[c,2],x[a,2],x[b,2],yb[q],C["y"][w]]
+np.savez("te_data/points.npz",set=S,idx=idx,la=L,lo=(O+180)%360-180,y=y); print("points",np.bincount(S))

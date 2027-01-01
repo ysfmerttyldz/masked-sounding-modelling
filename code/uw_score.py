@@ -1,0 +1,11 @@
+import numpy as np
+W=np.load("data/uw.npz"); q,n,R=W["q"],int(W["n"]),W["R"]; xy=np.asarray(np.load("bench/gebco.npy",mmap_mode="r")[q]); d=np.load("bench/dist.npy")[q]; T=np.asarray(np.load("data/full_low.npy",mmap_mode="r")[:,q]); M=np.load("data/mean_pub.npz")["p"][q]; lo,la,y=xy.T; u=R[1,:n]; p=R[0,:n]; print("same prediction as before, largest difference (m)",np.nanmax(abs(p-T[0])))
+B=lambda la,lo:(lambda r:(r*1000+np.floor((lo+180)/(3/np.cos(np.radians((r+.5)*3-80))))).astype(int))(np.floor((la+80)/3)); b=B(la,lo); hA=np.isin(b,np.load("data/halfA.npy")); ok=np.isfinite(M)&np.isfinite(T[:2]).all(0)&np.isfinite(u); lowlat=abs(la)<75
+w=lambda u,u0:1/(1+(u/u0)**2) if np.isfinite(u0) else np.ones_like(u); E=lambda M,y,L,P,u,u0:M+w(u,u0)*(P-L)-y; r=lambda e:np.sqrt((e.astype("f8")**2).mean()); z=ok&hA&lowlat; G=[50,75,100,150,200,300,400,600,800,1200,1600,3200,np.inf]; S=[r(E(M,y,T[1],T[0],u,g)[z]) for g in G]; print("half A:",[(g,round(float(s),1)) for g,s in zip(G,S)]); u0=G[int(np.argmin(S))]; print("chosen u0",u0)
+def show(nm,z,b,e):
+    ub,i=np.unique(b[z],return_inverse=True); N=np.bincount(i); Q=[np.bincount(i,v[z].astype("f8")**2) for v in e]; I=np.random.default_rng(0).integers(0,len(ub),(4000,len(ub))); f=lambda k,I:np.sqrt(Q[k][I].sum(-1)/N[I].sum(-1)); a=np.arange(len(ub)); c=lambda k,j:"%5.1f%% [%5.1f,%5.1f]"%(100*(1-f(k,a)/f(j,a)),*np.quantile(100*(1-f(k,I)/f(j,I)),[.025,.975])); print(f"{nm:26} pts {z.sum():7} blocks {len(ub):4}  mean {f(0,a):5.1f}  +ours {f(1,a):5.1f}  +weighted {f(2,a):5.1f}   weighted lower than mean {c(2,0)}   than ours {c(2,1)}")
+e=[M-y,E(M,y,T[1],T[0],u,np.inf),E(M,y,T[1],T[0],u,u0)]
+for l,h in((25,999),(50,999)):
+    for nm,k in(("half B below 75",~hA&lowlat),("Arctic 75-80N",la>=75),("Antarctic 75-80S",la<=-75),("all latitudes, both halves",la>-99)): show(f"{nm} {l}+",ok&k&(d>=l),b,e)
+Z=np.load("data/new26_cells.npz"); K=np.load("data/new26_blind.npy"); bl,bo,bd=(Z[k][K].astype("f8") for k in("la","lo","d")); BT=np.load("data/blind_low.npy"); BM=np.load("data/blind_pub.npz")["M"]; by=np.load("data/blind_y.npz")["y"]; ub_=R[1,n:]; k=np.isfinite(BM)&np.isfinite(by)&np.isfinite(ub_)&np.isfinite(BT[:2]).all(0); e=[BM-by,E(BM,by,BT[1],BT[0],ub_,np.inf),E(BM,by,BT[1],BT[0],ub_,u0)]
+for l,h in((10,25),(25,999),(50,999)): show(f"blind {l}-{h}",k&(bd>=l)&(bd<h),B(bl,bo),e)

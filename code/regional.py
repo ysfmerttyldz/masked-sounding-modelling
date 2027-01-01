@@ -1,0 +1,12 @@
+# local training by region for the whole ocean, then prediction at all test points beyond 10 km. No test depth is read. usage: regional.py start.pt name steps seed [regions to run]
+import msn; from msn import *; from scipy.ndimage import map_coordinates; from sklearn.cluster import KMeans
+st,name,steps,seed=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]); D=Data(); src=open("score_net.py").read(); body=src[src.index("def run(xy)"):src.index("Z=np.load(\"data/new26_cells.npz\")")]; t0=time.time(); m=msn.Net(28,att=False).to(dev,memory_format=torch.channels_last).eval(); exec(body)
+d=np.load("bench/dist.npy"); xy=np.load("bench/gebco.npy",mmap_mode="r"); k=np.where(d>=10)[0]; B=np.load("data/new26_cells.npz"); K=np.load("data/new26_blind.npy"); C=np.load("data/pang_cells.npz"); pts=np.r_[np.asarray(xy[k][:,:2]),np.c_[B["lo"][K],B["la"][K]],np.c_[C["lo"],C["la"]]].astype("f8"); n1,n2=len(k),len(K); V=xyz(pts[:,::-1])
+q=np.random.default_rng(0).choice(len(V),100000,replace=False); km=KMeans(12,n_init=3,random_state=0).fit(V[q]); R=km.predict(V); X=torch.tensor(km.cluster_centers_/np.linalg.norm(km.cluster_centers_,axis=1,keepdims=True),dtype=torch.float32,device=dev); I,J=torch.where(D.tr<0); la=-80+(I.float()+.5)/12; lo=-180+(J.float()+.5)/12; a,b=torch.deg2rad(la),torch.deg2rad(lo); G=torch.stack([a.cos()*b.cos(),a.cos()*b.sin(),a.sin()],1)@X.T; out=np.full(len(V),np.nan,"f4"); f=f"data/reg_{name}.npz"
+for r in (range(12) if len(sys.argv)<6 else map(int,sys.argv[5].split(","))):
+    z=np.where(R==r)[0]; rad=np.degrees(np.arccos(np.clip(V[z]@X[r].cpu().numpy(),-1,1))).max()+4; w=torch.where(G[:,r]>math.cos(math.radians(min(rad,90))))[0]; g=torch.Generator(device=dev).manual_seed(r); p=a[w].cos(); u=torch.rand(len(w),device=dev,generator=g)<p; w=w[u]; D.c=torch.stack([la[w],lo[w]],1)
+    print(f"region {r}: {len(z)} points, {len(w)} windows, centre {np.degrees(np.arcsin(X[r,2].item())):.0f} N {np.degrees(math.atan2(X[r,1].item(),X[r,0].item())):.0f} E, radius {rad:.0f} deg",flush=True)
+    if steps: m2=msn.train(D,steps,B=16,mask="random",reg=False,att=False,seed=100*seed+r,lr=1e-4,log=steps,tag=f"  {name} {r}",init=st); m.load_state_dict(m2.state_dict()); m.eval(); del m2
+    else: m.load_state_dict(torch.load(st))
+    out[z]=run(pts[z]); np.savez(f,k=k,pub=out[:n1],blind=out[n1:n1+n2],cruise=out[n1+n2:],R=R.astype("i1"))
+print("REGIONS DONE",round(time.time()-t0),"s")

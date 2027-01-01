@@ -1,0 +1,7 @@
+# difference between the improvement south and north of 20 N, public test set (both halves) and blind test, beyond 25 km, below 75 (exploratory)
+import numpy as np
+blk=lambda la,lo:(lambda a:a*1000+np.floor((lo+180)/(3/np.cos(np.radians((a+.5)*3-80)))).astype(int))(np.floor((la+80)/3).astype(int)); r=np.random.default_rng(0)
+def go(t,la,lo,e0,e1):
+    f=np.isfinite(e0+e1)&(abs(la)<75); la,lo,e0,e1=la[f],lo[f],e0[f],e1[f]; n=la>=20; u,g=np.unique(blk(la,lo),return_inverse=True); A=np.array([np.bincount(g,w*e**2,len(u)) for w in(~n,n) for e in(e0,e1)]); I=r.integers(0,len(u),(4000,len(u))); R=lambda S:(100*(1-np.sqrt(S[1]/S[0])),100*(1-np.sqrt(S[3]/S[2]))); a,b=R(A.sum(1)); B=A[:,I].sum(2); s,q=R(B); print(t,"south %.1f north %.1f difference %.1f"%(a,b,a-b),np.nanquantile(s-q,(.025,.975)).round(1),"blocks north",len(np.unique(g[n])))
+d=np.load("bench/dist.npy"); k=np.where(d>=25)[0]; lo,la,y=np.asarray(np.load("bench/gebco.npy",mmap_mode="r")[k]).T.astype("f8"); M=np.load("data/mean_pub.npz")["p"][k]; T=np.asarray(np.load("data/full_low.npy",mmap_mode="r")[:,k]); go("public",la,lo,M-y,M-T[1]+T[0]-y)
+Z=np.load("data/new26_cells.npz"); K=np.load("data/new26_blind.npy"); la,lo,dd=(Z[q][K].astype("f8") for q in("la","lo","d")); y=np.load("data/blind_y.npz")["y"]; Q=np.load("data/blind_pub.npz"); T=np.load("data/blind_low.npy"); z=(y<0)&np.isfinite(Q["U"])&(dd>=25); M=Q["M"]; go("blind",la[z],lo[z],(M-y)[z],(M-T[1]+T[0]-y)[z])

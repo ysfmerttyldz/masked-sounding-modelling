@@ -1,0 +1,7 @@
+import numpy as np   # 1,500 random cells of the shared test with points nearer than 10 km
+xy=np.load("bench/gebco.npy"); d=np.load("bench/dist.npy"); k=np.where((d<10)&(xy[:,2]<0)&(abs(xy[:,1])<75))[0]; r=.6; x=xy[k]; a=np.floor((x[:,1]+80)/r).astype(int); b=np.floor((x[:,0]+180)/(r/np.cos(np.radians((a+.5)*r-80)))).astype(int); u,inv,n=np.unique(a*10000+b,return_inverse=True,return_counts=True); G=np.where(n>=20)[0]; use=np.random.default_rng(5).choice(G,1500,replace=False); lat=u//10000; la=(lat+.5)*r-80; lo=(u%10000+.5)*r/np.cos(np.radians(la))-180; o=np.argsort(inv,kind="stable"); st=np.r_[0,np.cumsum(n)]
+np.savez("data/bench_cells3.npz",la=la[use],lo=lo[use],key=u[use]); np.savez("data/bench_pts3.npz",pts=k[o],start=st[:-1][use],end=st[1:][use]); print(len(G),"cells",n[use].sum(),"points")
+import netCDF4 as nc; D=nc.Dataset("bench/SIO_DNN.nc"); nm=[q for q in D.variables if D[q].ndim==2][0]; L=[q for q in D.variables if q in("lat","y","latitude")][0]; lat=np.asarray(D[L][:]); out=np.zeros((1920,4320)); c=np.zeros((1920,4320)); lonn=[q for q in D.variables if q in("lon","x","longitude")][0]; lo0=np.asarray(D[lonn][:]); print("SIO lon",lo0[0],lo0[-1])
+for s in range(0,len(lat),800):
+    v=np.ma.filled(D[nm][s:s+800],np.nan).reshape(-1,4320,5); m=np.isfinite(v).sum(2); v=np.nansum(v,2); i=np.floor((lat[s:s+800]+80)*12).astype(int); g=(i>=0)&(i<1920); np.add.at(out,i[g],v[g]); np.add.at(c,i[g],m[g])
+np.save("data/sio5.npy",np.where(c>0,out/np.maximum(c,1),np.nan).astype("f4"))

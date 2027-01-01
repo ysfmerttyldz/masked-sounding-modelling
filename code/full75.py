@@ -1,0 +1,8 @@
+import numpy as np   # domain of the planned test (|lat|<75), and all points with the published map kept beyond it
+T=np.load("data/full_low.npy"); xy=np.load("bench/gebco.npy"); d=np.load("bench/dist.npy"); U=np.load("bench/at_UON_DNN.npz")["UON_DNN"]; M=np.load("data/mean_pub.npz")["p"]; y=xy[:,2]; la=xy[:,1]; A=np.floor((la+80)/3).astype(int); blk=A*1000+np.floor((xy[:,0]+180)/(3/np.cos(np.radians((A+.5)*3-80)))).astype(int); ok=np.isfinite(T[0])&np.isfinite(U)&np.isfinite(M); hb=~np.isin(blk,np.load("data/halfA.npy")); inn=abs(la)<75
+E={"UON":U-y,"UON + ours":U-T[2]+T[0]-y,"MEAN":M-y,"MEAN + ours":M-T[1]+T[0]-y}
+def rep(t,z,E=E):
+    ub,bi=np.unique(blk[z],return_inverse=True); I=np.random.default_rng(0).integers(0,len(ub),(1000,len(ub))); cn=np.bincount(bi); e={k:np.bincount(bi,v[z].astype("f8")**2) for k,v in E.items()}; r={k:np.sqrt(v.sum()/cn.sum()) for k,v in e.items()}; bt={k:np.sqrt(v[I].sum(1)/cn[I].sum(1)) for k,v in e.items()}; f=lambda x,b:f"{x} vs {b} {100*(1-r[x]/r[b]):.1f}% [{np.quantile(100*(1-bt[x]/bt[b]),.025):.1f}, {np.quantile(100*(1-bt[x]/bt[b]),.975):.1f}]"
+    print(f"{t}: {z.sum()} points, {len(ub)} blocks\n  "+"  ".join(f"{k} {v:.1f}" for k,v in r.items())+"\n  "+"; ".join((f("UON + ours","UON"),f("MEAN + ours","MEAN"),f("UON + ours","MEAN"))),flush=True)
+for lo,hi in((0,999),(0,4),(4,10),(10,25),(25,50),(50,999),(100,999),(25,999)): rep(f"below 75 deg, {lo}-{hi} km",ok&inn&(d>=lo)&(d<hi))
+rep("below 75 deg, half B, all distances",ok&inn&hb); H={"UON":E["UON"],"UON + ours":np.where(inn,E["UON + ours"],E["UON"]),"MEAN":E["MEAN"],"MEAN + ours":np.where(inn,E["MEAN + ours"],E["MEAN"])}; rep("ALL points, published map kept beyond 75 deg",ok,H)

@@ -1,0 +1,4 @@
+# one network at all public points north of 75 N beyond 25 km. usage: [smap.py|standard.py] arctic_net.py file name gravity(1/0) attention(1/0)
+import msn; from msn import *; src=open("score_net.py").read(); body=src[src.index("def run(xy)"):src.index("Z=np.load(\"data/new26_cells.npz\")")]
+f,name,gr,att=sys.argv[1],sys.argv[2],bool(int(sys.argv[3])),bool(int(sys.argv[4])); from scipy.ndimage import map_coordinates; D=Data(); m=msn.Net(28,att=att).to(dev,memory_format=torch.channels_last).eval(); m.load_state_dict(torch.load(f)); t0=time.time(); p0=msn.predict; predict=lambda *a,**k: p0(*a,grav=gr,**k); exec(body)
+xy=np.load("bench/gebco.npy",mmap_mode="r"); d=np.load("bench/dist.npy"); k=np.where((d>=25)&(np.asarray(xy[:,1])>=75))[0]; np.savez(f"data/arc_{name}.npz",k=k,t=run(np.asarray(xy[k][:,:2]).astype("f8")))

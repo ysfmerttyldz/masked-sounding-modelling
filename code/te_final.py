@@ -1,0 +1,6 @@
+src=open("te_score.py").read().split("half=np.isin")[0]; exec(src)
+u=np.load("bench/at_UON_DNN.npz"); k0=u.files; U=nan(); U[pub]=u[k0[0]][ix[pub]]; U[q]=np.load("data/blind_pub.npz")["U"][ix[q]]; U[w]=C["U"][ix[w]]; print("UON key",k0); te=E["TE with soundings"]; V={"UON":U,"mean":mean,"ours":ours,"TE":te,"TE no soundings":E["Transparent Earth"]}
+half=np.isin(b,np.load("data/halfA.npy")); r=np.random.default_rng(0)
+for t,z in(("check set",S==0),("public 10-25",S==2),("half B 25+",(S==1)&~half),("half B 25-50",(S==1)&~half&(d<50)),("half B 50+",(S==1)&~half&(d>=50)),("blind",S==3),("cruises",S==4),("cruises without S Indian block group (lat<-20, lon 20-115)",(S==4)&~((la<-20)&(lo>20)&(lo<115)))):
+    z=z&np.isfinite(sum(V.values())); _,g=np.unique(b[z],return_inverse=True); nb=g.max()+1; n=np.bincount(g); I=r.integers(0,nb,(5000,nb)); Qs={k:np.bincount(g,(v-y)[z]**2,nb) for k,v in V.items()}; rr=lambda k:np.sqrt(Qs[k].sum()/n.sum()); rb={k:np.sqrt(Qs[k][I].sum(1)/n[I].sum(1)) for k in V}
+    f=lambda a,c:f"{100*(1-rr(a)/rr(c)):.1f} {np.quantile(100*(1-rb[a]/rb[c]),(.025,.975)).round(1)}"; print(t,z.sum(),nb,{k:round(float(rr(k)),1) for k in V},"| median",{k:round(float(np.median(abs(v-y)[z])),1) for k,v in V.items()},"| ours over TE",f("ours","TE"),"| mean over TE",f("mean","TE"),"| ours over mean",f("ours","mean"))

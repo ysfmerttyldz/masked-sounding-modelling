@@ -1,0 +1,8 @@
+# row metadata is not used at evaluation; only the numeric field names enter (as missing), so only these are embedded
+import te_stub,sys,os; from te_st import SentenceTransformer; os.chdir("te_code/src"); sys.path.insert(0,"."); import numpy as np
+from modality_catalog import load_catalog,render_description,load_row_metadata_catalog; from train import load_config; from scripts.build_modality_embeddings import ENCODERS
+S=load_config(__import__("pathlib").Path("configs/bigbase5/v06_evaluation.yaml"))["data"]["modalities"]; M={m["id"]:m for m in load_catalog("modality_catalog")}; R=load_row_metadata_catalog("modality_catalog/row_metadata.yaml",S)["modalities"]; z=np.load("modality_catalog/cache/bigbase5-v05-no-prefix/embeddinggemma-2.npz"); ix={k:i for i,k in enumerate(z["ids"])}
+E=[z["embeddings"][[ix[s["name"]] for s in S]]]; T=[]; I=[]
+for s in S: f=[x for x in R[s["name"]] if x["type"]=="numeric"]; I.append([len(S)+len(T)+k for k in range(len(f))]); T+=[f"{render_description(M[s['name']])} Numeric observation metadata field: {x['label']}. The normalized numeric value is supplied separately." for x in f]
+e=ENCODERS["embeddinggemma-2"]; m=SentenceTransformer(); v=m.encode(T,batch_size=32,convert_to_numpy=True,normalize_embeddings=True).astype("f4") if T else np.zeros((0,E[0].shape[1]),"f4"); w=max(map(len,I)); E=np.r_[E[0],v/np.linalg.norm(v,axis=1,keepdims=True)] if T else E[0]
+np.savez("../../te_data/rowmeta.npz",embeddings=E,fallback_ids=np.arange(len(S)),numeric_field_ids=np.array([x+[-1]*(w-len(x)) for x in I]).reshape(len(S),w)); print("row metadata: numeric fields",len(T),"width",w)

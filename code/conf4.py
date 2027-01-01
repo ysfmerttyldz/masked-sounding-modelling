@@ -1,0 +1,3 @@
+from msn import *; steps=int(sys.argv[1])   # new sites of folds 0-3, from the start, once
+S=np.load("data/sites_new.npy"); fo=np.load("data/fold_new.npy"); te=np.where(fo<4)[0]; D=Data(S[te,:2]); m=train(D,steps,B=16,tag="conf",log=500); torch.save(m.state_dict(),"data/msn_conf.pt")
+R=[np.load(f"data/real_new_{p}.npz") for p in range(10)]; s=np.concatenate([r["s"] for r in R]).astype(int); mk=np.concatenate([np.load(f"data/mask_new_{p}.npz")["m"] for p in range(10)]); k=np.where(np.isin(s,te))[0]; V=np.unpackbits(mk[k],axis=1)[:,:161*161].reshape(-1,161,161)[:,:160,:160].astype(bool); P,U=predict(m,D,S[s[k],:2],V); q=(D.R<=50).cpu().numpy(); np.savez("data/conf4.npz",i=k,p=P[:,q],u=U[:,q]); print("CONF DONE")

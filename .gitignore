@@ -1,0 +1,6 @@
+__pycache__/
+code/data/
+code/bench/
+code/raw/
+code/gebco26/
+code/pangaea_raw/

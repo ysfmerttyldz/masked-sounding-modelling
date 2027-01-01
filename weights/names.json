@@ -1,0 +1,17 @@
+{
+ "masked_sounding_main.pt": "data/msn_final_s0.pt",
+ "masked_sounding_seed2.pt": "data/msn_rf11_s0.pt",
+ "masked_sounding_seed3.pt": "data/msn_rf12_s0.pt",
+ "plain_unet_1.pt": "data/msn_fsimple_0.pt",
+ "plain_unet_2.pt": "data/msn_fsimple_1.pt",
+ "plain_unet_no_circles_1.pt": "data/msn_fgsimple_0.pt",
+ "plain_unet_no_circles_2.pt": "data/msn_fgsimple_1.pt",
+ "control_standard_training_1.pt": "data/msn_fstd_0.pt",
+ "control_standard_training_2.pt": "data/msn_fstd_1.pt",
+ "control_nothing_hidden_1.pt": "data/msn_fgsees_0.pt",
+ "control_nothing_hidden_2.pt": "data/msn_fgsees_1.pt",
+ "control_smooth_map_hidden_1.pt": "data/msn_fsmB_0.pt",
+ "control_smooth_map_hidden_2.pt": "data/msn_fsmB_1.pt",
+ "control_smooth_map_nothing_hidden_1.pt": "data/msn_fsmA_0.pt",
+ "control_smooth_map_nothing_hidden_2.pt": "data/msn_fsmA_1.pt"
+}
