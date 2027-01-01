@@ -148,7 +148,7 @@ The data of other authors are not included. The training soundings, gravity, pub
 
 ## Citation
 
-The paper is in preparation. Until it is available, please cite the archive of this repository at Zenodo. The DOI below stands for all versions, and the page at Zenodo also gives the DOI of each single version.
+The paper "Correcting Regional Depth Errors in Seafloor Maps Between Ship Tracks" was submitted to Journal of Geophysical Research: Solid Earth in January 2027. Until it is published, please cite the archive of this repository at Zenodo. The DOI below stands for all versions, and the page at Zenodo also gives the DOI of each single version.
 
 ```bibtex
 @misc{yildiz2027software,
