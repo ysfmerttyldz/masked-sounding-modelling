@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masked Sounding Modelling</title>
+<meta name="description" content="A network that recovers hidden ship soundings corrects the regional depth of seafloor maps far from ships. Code, trained weights and a global grid.">
+<meta name="author" content="Yusuf Mert Yıldız">
+<link rel="canonical" href="https://ysfmerttyldz.github.io/masked-sounding-modelling/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Correcting Regional Depth Errors in Seafloor Maps Between Ship Tracks">
+<meta property="og:description" content="A network that recovers hidden ship soundings corrects the regional depth of seafloor maps far from ships.">
+<meta property="og:url" content="https://ysfmerttyldz.github.io/masked-sounding-modelling/">
+<meta property="og:image" content="https://ysfmerttyldz.github.io/masked-sounding-modelling/img/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23173a63'/%3E%3Cpath d='M4 12q6-6 12 0t12 0M4 21q6-6 12 0t12 0' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{--ink:#17212e;--soft:#536171;--line:#d9e0e8;--blue:#1b5fae;--deep:#173a63;--tint:#f3f6fa;--rust:#b3471a;
+--serif:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;--sans:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;color-scheme:light}
+body{margin:0;background:#fff;color:var(--ink);font:1.06rem/1.68 var(--serif)}
+a{color:var(--blue);text-underline-offset:.16em}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #f0a37c;outline-offset:2px}
+main,header,footer{width:min(100% - 2.5rem,46rem);margin-inline:auto}
+.wide{width:min(100vw - 2.5rem,62rem);margin-left:50%;transform:translateX(-50%)}
+header{padding:4.5rem 0 2rem;text-align:center}
+h1{font-size:clamp(1.85rem,5vw,2.75rem);line-height:1.17;margin:0 0 1.2rem;text-wrap:balance;letter-spacing:-.012em}
+.by{margin:0;font-size:1.15rem}.by small{display:block;color:var(--soft);font-size:1rem}
+.status{font:.92rem/1.5 var(--sans);color:var(--soft);margin:.9rem 0 0}
+nav{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;margin-top:1.6rem;font:600 .95rem/1 var(--sans)}
+nav a{padding:.78rem 1.1rem;border:1px solid var(--deep);border-radius:.4rem;text-decoration:none;color:var(--deep)}
+nav a:first-child{background:var(--deep);color:#fff}
+nav a:hover{background:var(--blue);border-color:var(--blue);color:#fff}
+h2{font-size:1.6rem;line-height:1.25;margin:3.6rem 0 .8rem}
+p{margin:0 0 1.05rem}
+figure{margin:2rem 0}
+figure img{display:block;width:100%;height:auto}
+figcaption{font:.92rem/1.55 var(--sans);color:var(--soft);margin:.8rem auto 0;max-width:46rem}
+figcaption b{color:var(--ink)}
+.stack{position:relative}.stack img+img{position:absolute;inset:0;height:100%}
+.stack.off img+img{visibility:hidden}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);margin:2rem 0 .8rem;text-align:center;border-block:1px solid var(--line);padding:1.2rem 0}
+.nums div+div{border-left:1px solid var(--line)}.nums dt{font:600 .92rem/1.3 var(--sans);color:var(--soft)}.nums dd{font-variant-numeric:lining-nums;margin:.15rem 0 0;font-size:clamp(1.7rem,6vw,2.5rem);line-height:1.2;font-weight:700;color:var(--deep)}.nums .sub{font:.88rem/1.4 var(--sans);color:var(--soft)}
+.numcap{font:.92rem/1.55 var(--sans);color:var(--soft)}
+.cmp{position:relative;--x:50%}.cmp img+img{position:absolute;inset:0;height:100%;clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.tag{position:absolute;top:.7rem;left:.7rem;background:#fffffff0;padding:.3rem .6rem;border-radius:.3rem;font:600 .88rem/1.2 var(--sans)}.tag.right{left:auto;right:.7rem}
+.bar{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 4px #0008}
+.bar:after{content:"↔";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:2.4rem;height:2.4rem;border-radius:50%;background:#fff;color:var(--deep);font:700 1.2rem/2.4rem var(--sans);text-align:center}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}.cmp:focus-within{outline:3px solid #f0a37c;outline-offset:2px}
+.views{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-bottom:.9rem}.views [aria-pressed=true]{background:var(--deep);color:#fff}
+.box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px #0009;border-radius:2px}.box b{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);background:#fff;color:var(--deep);font:700 .78rem/1.25rem var(--sans);width:1.25rem;border-radius:50%;text-align:center;margin-bottom:3px}.box:hover{background:#ffffff55}
+.views.mode{gap:0}.mode button{border-radius:0;padding:.55rem .9rem;font-size:.85rem}.mode button:first-child{border-radius:.4rem 0 0 .4rem;border-right:0}.mode button:last-child{border-radius:0 .4rem .4rem 0}
+.ramp i.err{background:linear-gradient(90deg,#fff3c4,#fdc66b,#f58a3c,#d6401f,#7a0c12)}
+.ramp i.div{background:linear-gradient(90deg,#0b3c7d,#2f7fd6,#a9cdf2,#f4f2f0,#f5b899,#e8622c,#8a2f0b)}
+.key{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;font:.92rem/1.4 var(--sans);margin-top:.7rem;max-width:46rem;margin-inline:auto}
+.key label{display:flex;gap:.5rem;align-items:center;cursor:pointer;padding:.3rem 0}
+.key input{width:1.1rem;height:1.1rem;accent-color:#d6337f;margin:0}
+.ramp{display:flex;gap:.5rem;align-items:center;color:var(--soft)}
+.ramp i{width:8rem;height:.7rem;border-radius:2px;background:linear-gradient(90deg,#1a1033,#35357a,#3a6fa0,#4fa59b,#a5d9a0,#eef3c2)}
+.scroll{overflow-x:auto;margin:1.6rem 0}
+table{border-collapse:collapse;width:100%;font:.95rem/1.45 var(--sans);font-variant-numeric:tabular-nums}
+caption{text-align:left;color:var(--soft);padding-bottom:.7rem}caption b{color:var(--ink)}
+th,td{padding:.6rem .7rem;text-align:center;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+thead th{border-top:2px solid var(--ink);border-bottom:1px solid var(--ink)}
+tbody tr:last-child td{border-bottom:2px solid var(--ink)}
+td small{color:var(--soft);font-size:.86em}
+.eq{text-align:center;font-size:1.3rem;margin:1.5rem 0;font-style:italic}.eq sub{font-style:normal;font-size:.65em}
+.note{background:var(--tint);border-radius:.5rem;padding:1.15rem 1.35rem;margin:1.6rem 0}.note p:last-child{margin:0}
+pre{background:var(--tint);border-radius:.5rem;padding:1rem 1.15rem;overflow-x:auto;font:.86rem/1.6 ui-monospace,Consolas,Menlo,monospace;margin:0 0 1.1rem}
+button{font:600 .9rem/1 var(--sans);color:var(--deep);background:#fff;border:1px solid var(--deep);border-radius:.4rem;padding:.7rem 1rem;cursor:pointer}
+button:hover{background:var(--deep);color:#fff}
+footer{border-top:1px solid var(--line);margin-top:4rem;padding:1.5rem 0 3rem;font:.9rem/1.6 var(--sans);color:var(--soft)}
+@media(max-width:34rem){.tag{font-size:.72rem;top:.35rem;left:.35rem;padding:.2rem .4rem}.tag.right{right:.35rem}.views button{padding:.6rem .7rem;font-size:.82rem}.bar:after{width:1.9rem;height:1.9rem;line-height:1.9rem;font-size:1rem}header{padding-top:2.8rem}th,td{padding:.5rem .45rem}table{font-size:.84rem}th,td{white-space:normal}td small{display:block;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<h1>Correcting Regional Depth Errors in Seafloor Maps Between Ship Tracks</h1>
+<p class="by">Yusuf Mert Yıldız <small>Hacettepe University</small></p>
+<p class="status">Submitted to Journal of Geophysical Research: Solid Earth, January 2027</p>
+<nav aria-label="Project links">
+<a href="https://github.com/ysfmerttyldz/masked-sounding-modelling">Code and weights</a>
+<a href="https://github.com/ysfmerttyldz/masked-sounding-modelling/raw/main/results/regional_depth_global.nc">Global grid (NetCDF, 14 MB)</a>
+<a href="https://doi.org/10.5281/zenodo.25871215">Zenodo archive</a>
+<a href="#cite">Cite</a>
+</nav>
+</header>
+<main>
+<p>Most of the seafloor has never been measured by a ship, and its depth is predicted from satellite gravity. Recent global models lose accuracy far from ships, mainly because of the <b>regional depth</b>, which is the average level of a wide area. We train a network to recover hidden ship soundings, and use it to replace only the regional depth of a published map. The detail of the map is kept.</p>
+
+<dl class="nums">
+<div><dt>Public test, half B</dt><dd>16.0%</dd><dd class="sub">174 m to 146 m</dd></div>
+<div><dt>Blind test</dt><dd>11.9%</dd><dd class="sub">137 m to 121 m</dd></div>
+<div><dt>New cruises</dt><dd>16.4%</dd><dd class="sub">188 m to 157 m</dd></div>
+</dl>
+<p class="numcap">Reduction of the error of the mean of five published models, more than 25 km from a training sounding. Without one cruise in the Indian Ocean, the result on the new cruises is 6.9%.</p>
+
+<figure class="wide">
+<div class="cmp">
+<img src="img/after.webp" width="2160" height="900" alt="World map of the seafloor depth after our correction">
+<img src="img/before.webp" width="2160" height="900" alt="World map of the seafloor depth before our correction, the mean of five published models">
+<span class="tag">Before</span><span class="tag right">After</span><i class="bar"></i>
+<input type="range" min="0" max="100" value="50" step="0.5" aria-label="Move the border between the map before and after the correction">
+<a class="box" href="#close" data-v="africa" style="left:53.25%;width:7.33%;top:86.00%;height:4.00%" aria-label="Show close view 1"><b>1</b></a>
+<a class="box" href="#close" data-v="atlantic" style="left:47.86%;width:5.44%;top:76.67%;height:4.00%" aria-label="Show close view 2"><b>2</b></a>
+<a class="box" href="#close" data-v="crozet" style="left:59.64%;width:5.28%;top:75.33%;height:4.00%" aria-label="Show close view 3"><b>3</b></a>
+</div>
+<div class="key"><span class="ramp">−6.5 km <i></i> 0 km</span></div>
+<figcaption><b>World map before and after the correction.</b> The mean of five published models is corrected by our plain U-Net. The median change is 34 m, which is hardly visible at this scale, so the boxes 1 to 3 are shown below in a close view.</figcaption>
+</figure>
+
+<figure class="wide" id="close">
+<div class="views" role="group" aria-label="Choose the close view">
+<button type="button" data-v="africa" aria-pressed="true">1. South of Africa</button>
+<button type="button" data-v="atlantic" aria-pressed="false">2. South Atlantic</button>
+<button type="button" data-v="crozet" aria-pressed="false">3. Southwest Indian Ocean</button>
+</div>
+<div class="views mode" role="group" aria-label="Choose what the close view shows">
+<button type="button" data-m="error" aria-pressed="true">Error along ship tracks</button><button type="button" data-m="depth" aria-pressed="false">Depth map</button>
+</div>
+<div class="cmp">
+<img id="imgA" src="img/africa_after.webp" width="1680" height="700" alt="Error along ship tracks after our correction">
+<img id="imgB" src="img/africa_before.webp" width="1680" height="700" alt="Error along ship tracks before our correction">
+<span class="tag" id="tagB">Before: error 256 m</span><span class="tag right" id="tagA">After: error 139 m</span><i class="bar"></i>
+<input type="range" min="0" max="100" value="50" step="0.5" aria-label="Move the border between the map before and after the correction">
+</div>
+<div class="key"><span class="ramp" id="ramp">0 m, accurate <i class="err"></i> 500 m or more, wrong</span></div>
+<figcaption id="capE"><b>The error along ship tracks.</b> Drag the line. A track of public test soundings that turns from red to yellow means a better map. The error decreases in <span id="share">69</span>% of the coloured cells. These areas were chosen because the improvement is large, so they do not represent the whole ocean.</figcaption>
+<figcaption id="capD" hidden><b>The depth in the same area.</b> Drag the line. The correction changes the depth by more than 100 m inside the white outlines. The colour scale is fitted to each area. Steps can appear at the edge of the recommended cells.</figcaption>
+</figure>
+
+<h2>How it works</h2>
+<p>During training we hide a part of the soundings. The network receives the remaining soundings, gravity and geological maps, and the loss is computed only at the hidden soundings. It therefore learns to fill the gaps between ship tracks.</p>
+<figure class="wide"><a href="img/method.webp" title="Open the figure at full size"><img src="img/method.webp" width="1650" height="1200" loading="lazy" alt="Above, a network predicts the depth from visible soundings, gravity and geology and is compared with hidden soundings. Below, the change of the regional depth is added to a published map."></a></figure>
+<p>The predicted depth then replaces the regional depth of a published map:</p>
+<p class="eq">d<sub>new</sub> = d − G∗d + G∗ẑ</p>
+<p>Here <i>d</i> is the published depth, <i>ẑ</i> is the predicted depth, with known values where a training sounding or land exists, and <i>G</i> is a Gaussian filter that reduces waves with a wavelength of 135 km to half.</p>
+
+<h2>Results</h2>
+<p>Our regional depth reduces the error of the mean of five published models in all three tests. The blind test and the new cruises were planned before their depths were read.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table of results">
+<table>
+<caption><b>RMSE more than 25 km from a training sounding, below 75° latitude.</b> The brackets give 95% intervals.</caption>
+<thead><tr><th scope="col">Test</th><th scope="col">Mean of five ↓</th><th scope="col">Our method ↓</th><th scope="col">Improvement</th></tr></thead>
+<tbody>
+<tr><td>Public test set, half B</td><td>174 m</td><td><b>146 m</b></td><td>16.0% <small>[9.9, 21.7]</small></td></tr>
+<tr><td>Blind test</td><td>137 m</td><td><b>121 m</b></td><td>11.9% <small>[8.3, 15.5]</small></td></tr>
+<tr><td>New cruises</td><td>188 m</td><td><b>157 m</b></td><td>16.4% <small>[11.3, 21.6]</small></td></tr>
+<tr><td>New cruises without SO308/1</td><td>113 m</td><td><b>105 m</b></td><td>6.9% <small>[2.0, 11.8]</small></td></tr>
+</tbody>
+</table>
+</div>
+<p>The table gives the full method, which is the main result of the paper. A plain U-Net is simpler and performs similarly, with improvements of 18.4%, 12.3%, 11.9% and 7.8% in the same order. We recommend it for use, and the global grid comes from this network.</p>
+<p>The improvement is larger farther from the soundings. Simpler sources of the regional depth, such as kriging or boosted trees, do not improve the published mean on the public and blind tests.</p>
+<figure class="wide"><a href="img/results.webp" title="Open the figure at full size"><img src="img/results.webp" width="1650" height="587" loading="lazy" alt="Improvement in the three tests with intervals, and comparison with interpolation, kriging, spline, regression kriging and boosted trees"></a>
+<figcaption>In panel b our network has 16.3% on half B instead of 16.0%, because this bar uses only the cells that were selected for the comparison with kriging.</figcaption></figure>
+<p>Hiding the soundings is important. When nothing is hidden, the same type of network does not improve the published mean on any of the three tests. The result is less clear on the new cruises without SO308/1, where two of these networks also improve the mean.</p>
+<figure class="wide"><a href="img/train.webp" title="Open the figure at full size"><img src="img/train.webp" width="1650" height="583" loading="lazy" alt="Improvement of the published mean for networks trained with and without hidden soundings"></a></figure>
+
+<h2>Where it works, and where it does not</h2>
+<p>The improvement is shown south of 20°N, but not farther north. It is also uneven. Most of the gain comes from a small number of blocks, and the median improvement of a block is about 4%.</p>
+<figure class="wide"><a href="img/map.webp" title="Open the figure at full size"><img src="img/map.webp" width="1650" height="1157" loading="lazy" alt="Change of the error in blocks on two world maps, and improvement by latitude"></a></figure>
+<figure class="wide">
+<div class="stack" id="stack">
+<img src="img/global.webp" width="2160" height="900" loading="lazy" alt="World map of the regional depth of the seafloor between 75°S and 75°N">
+<img src="img/recommended.webp" width="2160" height="900" loading="lazy" alt="Recommended cells, mostly in the southern oceans, drawn in pink over the map">
+</div>
+<div class="key">
+<label><input type="checkbox" id="rec" checked> Show where we recommend the correction</label>
+<span class="ramp">−6.5 km <i></i> 0 km</span>
+</div>
+<figcaption><b>Regional depth of the global grid.</b> The grid comes from our plain U-Net and covers 75°S to 75°N at 5 arc minutes. The correction is recommended in the pink cells, which are about 7% of the ocean below 75° latitude.</figcaption>
+</figure>
+<figure class="wide">
+<a href="img/change.webp" title="Open the figure at full size"><img src="img/change.webp" width="2160" height="900" loading="lazy" alt="World map of the change of the depth, with most changes in the southern oceans"></a>
+<div class="key"><span class="ramp">−200 m, deeper <i class="div"></i> +200 m, shallower</span></div>
+<figcaption><b>Change of the depth.</b> Only the recommended cells are changed, and the published depth is kept in all other cells. At all public test points in these cells, the RMSE decreases from 179 m to 144 m. They include the half of the test set that was used to choose the settings, and the results on separate tests are given below. Steps can appear at the edge of the recommended cells.</figcaption>
+</figure>
+<div class="note">
+<p>We recommend the correction only between <b>75°S and 20°N</b>, and only <b>25 to 133 km</b> from a training sounding. North of 75°N the method increases the error.</p>
+<p>Newer maps such as GEBCO_2026 contain measured depths in this area, and these should be kept. The corrected maps are not suitable for navigation.</p>
+</div>
+
+<h2>Use it</h2>
+<p>This script prints the main results. It needs only NumPy and takes about a minute.</p>
+<pre tabindex="0"><code>git clone https://github.com/ysfmerttyldz/masked-sounding-modelling
+cd masked-sounding-modelling
+pip install numpy
+python reproduce.py</code></pre>
+<p>The global grid can be used without a network. The <a href="https://github.com/ysfmerttyldz/masked-sounding-modelling#quick-start">quick start</a> explains how to correct a map, and the <a href="https://github.com/ysfmerttyldz/masked-sounding-modelling/blob/main/docs/reproduce.md">full guide</a> describes the steps from the raw data to the tests.</p>
+
+<h2 id="cite">Citation</h2>
+<p>Until the paper is published, please cite the archive at Zenodo.</p>
+<pre tabindex="0"><code id="bib">@misc{yildiz2027software,
+  author    = {Y{\i}ld{\i}z, Yusuf Mert},
+  title     = {Masked Sounding Modelling: code, trained weights and results for correcting regional depth errors in seafloor maps},
+  year      = {2027},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25871215},
+  url       = {https://doi.org/10.5281/zenodo.25871215}
+}</code></pre>
+<button type="button" id="copy">Copy BibTeX</button>
+</main>
+<footer>The code is released under MIT, and the weights, inputs and results under CC BY 4.0. The figures belong to the paper and are not covered by these licences. The sources of the data are listed <a href="https://github.com/ysfmerttyldz/masked-sounding-modelling#data">in the repository</a>.</footer>
+<script>
+const $=i=>document.getElementById(i),views={africa:[256,139,69,'−5.6','−3.8'],atlantic:[320,164,77,'−5.2','−2.4'],crozet:[203,161,67,'−5.3','−2.0']};
+let area='africa',mode='error';
+function view(){const v=views[area],d=mode=='depth',f='img/'+area+(d?'_depth':''),w=d?'Depth ':'Error along ship tracks ';
+$('imgB').src=f+'_before.webp';$('imgA').src=f+'_after.webp';$('imgB').alt=w+'before our correction';$('imgA').alt=w+'after our correction';
+$('tagB').textContent=d?'Before':'Before: error '+v[0]+' m';$('tagA').textContent=d?'After':'After: error '+v[1]+' m';$('share').textContent=v[2];
+$('ramp').innerHTML=d?v[3]+' km <i></i> '+v[4]+' km':'0 m, accurate <i class="err"></i> 500 m or more, wrong';$('capE').hidden=d;$('capD').hidden=!d;
+document.querySelectorAll('button[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==area));
+document.querySelectorAll('button[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==mode))}
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{area=b.dataset.v;view()}));
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;view()}));
+document.querySelectorAll('.cmp input').forEach(c=>c.addEventListener('input',()=>c.parentElement.style.setProperty('--x',c.value+'%')));
+document.getElementById('rec').addEventListener('change',e=>document.getElementById('stack').classList.toggle('off',!e.target.checked));
+document.getElementById('copy').addEventListener('click',async e=>{const b=e.currentTarget,t=document.getElementById('bib');
+try{await navigator.clipboard.writeText(t.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(t);b.textContent='Selected, press Ctrl+C'}
+setTimeout(()=>b.textContent='Copy BibTeX',2000)});
+</script>
+</body>
+</html>
