@@ -143,7 +143,7 @@ The data of other authors are not included. The training soundings, gravity, pub
 | Cruise | Data set | Cruise | Data set | Cruise | Data set |
 |:--|:--|:--|:--|:--|:--|
 | SO308/1 | [PANGAEA.977768](https://doi.org/10.1594/PANGAEA.977768) | SO308/2 | [PANGAEA.977770](https://doi.org/10.1594/PANGAEA.977770) | M205 | [PANGAEA.979686](https://doi.org/10.1594/PANGAEA.979686) |
-| M211 | [PANGAEA.988014](https://doi.org/10.1594/PANGAEA.988014) | M217/1 | [PANGAEA.997178](https://doi.org/10.1594/PANGAEA.997178) | M217/3 | [PANGAEA.998355](https://doi.org/10.1594/PANGAEA.998355) |
+| M211 | [PANGAEA.988014](https://doi.org/10.1594/PANGAEA.988014) | M217/1 | [PANGAEA.997178](https://doi.pangaea.de/10.1594/PANGAEA.997178) | M217/3 | [PANGAEA.998355](https://doi.pangaea.de/10.1594/PANGAEA.998355) |
 | PS145/2 | [PANGAEA.974531](https://doi.org/10.1594/PANGAEA.974531) | PS146 | [PANGAEA.981060](https://doi.org/10.1594/PANGAEA.981060) | PS151 | [PANGAEA.989350](https://doi.org/10.1594/PANGAEA.989350) |
 
 ## Citation
