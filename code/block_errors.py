@@ -1,4 +1,4 @@
-# squared errors per block for results/block_errors.csv, from the outputs of full.py, score_net.py, blindpred.py, blinddepth.py, blindpub.py, pang_cells.py and pang_pred.py, and for the comparisons classic*.py, rk_swot.py, trees.py, pang_std.py, pang_sm.py and pang_net.py. usage: python block_errors.py out.csv
+# squared errors per block for results/block_errors.csv, from the outputs of full.py, score_net.py, blindpred.py, blinddepth.py, blindpub.py, pang_cells.py and pang_pred.py, and for the comparisons interpolation.py, classic*.py, rk_swot.py, trees.py, pang_std.py, pang_sm.py and pang_net.py. usage: python block_errors.py out.csv
 import sys,csv,numpy as np
 NETS=[(f"mean_{a}{i+1}",f"{b}{i}") for a,b in(("standard","std"),("nothing_hidden","gsees"),("smooth_hidden","smB"),("smooth_nothing_hidden","smA"),("no_circles","gsimple")) for i in(0,1)]   # names here and in the score files
 from basin import basin
@@ -17,9 +17,11 @@ for n,c in(("mean_spline",5),("mean_kriging",6)): far("public",n,la[k],lo[k],d[k
 def parts(f,n): R=[np.load(f"data/{f}_{x}.npz") for x in range(n)]; return np.concatenate([x["k"] for x in R]),np.concatenate([x["v"] for x in R],1)
 k,v=parts("rks_B",5); far("public","mean_regression_kriging",la[k],lo[k],d[k],M[k]-y[k],M[k]-T[1][k]+v[4]-y[k],1)
 k=np.where((d>=25)&(d<400))[0]; k=k[abs(la[k])<75]; k=k[~np.isin(blk(la[k].astype("f8"),lo[k].astype("f8")),np.load("data/halfA.npy"))]; TR=np.load("data/trees.npz"); far("public","mean_trees",la[k],lo[k],d[k],M[k]-y[k],M[k]-T[1][k]+TR["B"][TREE]-y[k],1)
+IN=np.load("data/nonet.npz"); k=IN["q"]; far("public","mean_interpolation",la[k],lo[k],d[k],M[k]-y[k],M[k]-T[1][k]+IN["R"][0,:len(k)]-y[k],1)
 Z=np.load("data/new26_cells.npz"); K=np.load("data/new26_blind.npy"); la,lo,d=(Z[q][K].astype("f8") for q in("la","lo","d")); T=np.load("data/blind_low.npy"); y=np.load("data/blind_y.npz")["y"]; Q=np.load("data/blind_pub.npz"); M,U=Q["M"],Q["U"]; y=np.where(y<0,y,np.nan); P=[np.load(f"data/score_simple{i}.npz")["blind"] for i in(0,1)]
 add("blind","mean_main",la,lo,d,M-y,M-T[1]+T[0]-y); add("blind","uon_main",la,lo,d,U-y,U-T[2]+T[0]-y); [add("blind",f"mean_plain{i+1}",la,lo,d,M-y,M-T[1]+P[i]-y) for i in(0,1)]
 for n,f in NETS: far("blind",n,la,lo,d,M-y,M-T[1]+np.load(f"data/score_{f}.npz")["blind"]-y)
+far("blind","mean_interpolation",la,lo,d,M-y,M-T[1]+IN["R"][0,int(IN["n"]):]-y)
 V=np.full((4,len(y)),np.nan); k,v=parts("classic_blind",4); V[:2,k]=v; k,v=parts("rks_blind",5); V[2,k]=v[4]; z=(np.load("data/blind_y.npz")["y"]<0)&np.isfinite(Q["U"])&(d>=25); V[3,z]=TR["blind"][TREE]
 for n,v in zip(("mean_spline","mean_kriging","mean_regression_kriging","mean_trees"),V): far("blind",n,la,lo,d,M-y,M-T[1]+v-y)
 C=np.load("data/pang_cells.npz"); S=np.load("data/pang_pred.npz"); w=C["d"]>=10; la,lo,d,y,c=(C[q][w] for q in("la","lo","d","y","c")); M,U=S["M"],S["U"]; y=np.where(y<0,y,np.nan)

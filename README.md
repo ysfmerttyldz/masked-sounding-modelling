@@ -29,7 +29,7 @@ The correction is
 
 $$d_{\mathrm{new}} = d - G{\ast}d + G{\ast}\hat{z}$$
 
-where $d$ is the published depth, $\hat{z}$ is the depth predicted by the network, and $G$ is a Gaussian filter that reduces waves with a **wavelength** of 135 km to half. Its standard deviation is 25.3 km, so 135 km is not the width of the kernel.
+where $d$ is the published depth, $\hat{z}$ is the depth predicted by the network, except in cells with a training sounding or land, where the known value is used, and $G$ is a Gaussian filter that reduces waves with a **wavelength** of 135 km to half. Its standard deviation is 25.3 km, so 135 km is not the width of the kernel.
 
 ## Results
 
@@ -42,7 +42,7 @@ Our regional depth reduces the error of the mean of five published models in all
 | New cruises | 188 m | 157 m | 16.4% [11.3, 21.6] | 166 m | 11.9% [3.8, 19.9] |
 | New cruises without SO308/1 | 113 m | 105 m | 6.9% [2.0, 11.8] | 104 m | 7.8% [0.4, 14.0] |
 
-The improvement is larger farther from the soundings, whereas simpler sources of the regional depth, such as kriging or boosted trees, do not improve the published mean on the public and blind tests. `reproduce.py` also prints these comparisons.
+The improvement is larger farther from the soundings, whereas simpler sources of the regional depth, such as kriging or boosted trees, do not improve the published mean on the public and blind tests. `reproduce.py` also prints these comparisons. In panel b below, our network has 16.3% on half B instead of 16.0%, because this bar uses only the cells that were selected for the comparison with kriging.
 
 <p align="center"><img src="figures/results.png" width="850" alt="Improvement in the three tests, and comparison with other sources of the regional depth"></p>
 
@@ -58,7 +58,7 @@ On the cruise SO308/1 in the southern Indian Ocean, our regional depth brings th
 
 <p align="center"><img src="figures/cruise.png" width="850" alt="Section of the cruise SO308/1 and RMSE of nine cruises"></p>
 
-Hiding the soundings is important. When nothing is hidden, the same type of network does not improve the published mean on any of the three tests. The result is less clear on the new cruises without SO308/1, where two of these networks also improve the mean.
+Hiding the soundings is important. When nothing is hidden, the same type of network does not improve the published mean on any of the three tests. The result is less clear on the new cruises without SO308/1, where two of these networks also improve the mean. On these eight cruises, the network that learns from hidden soundings but sees only a smooth map achieves 11 to 12%, compared with 8% for the plain U-Net. This difference is not significant, and on the other two tests the smooth map is worse.
 
 <p align="center"><img src="figures/train.png" width="850" alt="Improvement of the published mean by the way of training"></p>
 
@@ -75,7 +75,7 @@ python reproduce.py
 
 **Use the regional depth without a network.** The file [`results/regional_depth_global.nc`](results/regional_depth_global.nc) holds the regional depth of the plain U-Net between 75°S and 75°N on a grid of 5 arc minutes. Filter your map with the same Gaussian filter (standard deviation 25.3 km), subtract the result, and add `regional_depth`, interpolated linearly. Land should keep its height during the filtering. The field `recommended` is 1 where we recommend the correction, and other cells should not be used. Used in this way, the grid achieves the same error as the network itself.
 
-**Correct a map with a trained network.** This needs an NVIDIA GPU and the input data, which are prepared as described in the [full guide](docs/reproduce.md). The example corrects the area between 42°S and 40°S and between 130°W and 127°W. Only points in the recommended area are changed, unless the option `--all` is given, so a step can appear at the edge of this area. The correction has a median size of about 30 m there, but it can exceed 100 m, and a smooth transition is advisable for a continuous map. Gaps of the map are filled with the SIO model before the filtering, as in the paper.
+**Correct a map with a trained network.** This needs an NVIDIA GPU and the input data, which are prepared as described in the [full guide](docs/reproduce.md). The example corrects the area between 42°S and 40°S and between 130°W and 127°W. Only points in the recommended area are changed, unless the option `--all` is given, so a step can appear at the edge of this area. The correction has a median size of about 30 m there, but it can exceed 100 m, and a smooth transition is advisable for a continuous map. Gaps of the map are filled with the SIO model before the filtering, as in the paper. With the option `--keep tid.nc`, points that the type identifier grid of GEBCO marks as measured are not changed.
 
 ```bash
 pip install -r requirements.txt
@@ -98,7 +98,10 @@ depth = regional_depth(network, msn.Data(), lat=[-41.0], lon=[-128.5])
 > [!IMPORTANT]
 > We recommend the correction only between **75°S and 20°N**, and only **25 to 133 km** from a training sounding. This is about 7% of the ocean below 75° latitude.
 
-Closer to soundings the improvement is small, and south of 20°N the blind test contains no point farther than 133 km. The limit at 20°N was chosen on the same test data, so it is exploratory. Between 20°N and 75°N no improvement is shown, and north of 75°N the method increases the error, so the published depth should be kept in both regions. Caution is also needed where the sediment is thicker than 1 km. The gain is also uneven. Most of it comes from a small number of blocks, and the median improvement of a block is about 4%. The corrected maps are not suitable for navigation.
+> [!WARNING]
+> The recommended area is based only on the soundings that were used in training. Newer maps such as GEBCO_2026 contain measured depths in this area, and the correction would change them. Use the option `--keep` for these maps, or exclude the measured cells yourself when you use the global grid.
+
+Closer to soundings the improvement is small, and south of 20°N the blind test contains no point farther than 133 km. The limit at 20°N was chosen on the same test data, so it is exploratory. Between 20°N and 75°N no improvement is shown, and north of 75°N the method increases the error, so the published depth should be kept in both regions. Caution is also needed where the sediment is thicker than 1 km. The gain is also uneven. Most of it comes from a small number of blocks, and the median improvement of a block is about 4%. Beyond 25 km, the error increases in 38% of the blocks of half B and in 39% of the blocks of the blind test. The corrected maps are not suitable for navigation.
 
 ## Trained networks
 

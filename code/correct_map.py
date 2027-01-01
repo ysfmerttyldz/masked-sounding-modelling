@@ -2,7 +2,7 @@
 
     d_new = d - G*d + G*z        (equation 2 of the paper)
 
-usage: python correct_map.py map.nc out.nc LATMIN LATMAX LONMIN LONMAX [weights] [--all]
+usage: python correct_map.py map.nc out.nc LATMIN LATMAX LONMIN LONMAX [weights] [--all] [--keep tid.nc]
 
 The map must be a global grid with depths below sea level as negative numbers,
 with latitude and longitude increasing and longitude from -180. Only points in
@@ -10,6 +10,11 @@ the recommended area are changed: between 75 S and 20 N, 25 to 133 km from a
 training sounding, and with a predicted regional depth below sea level. The
 option --all corrects every sea point, which is not recommended. Gaps of the
 map are filled with bench/SIO_DNN.nc before the filtering, as in the paper.
+
+The training soundings are older than some maps, so a newer map can contain
+measured depths in the recommended area. With --keep, points that the type
+identifier grid of GEBCO (NetCDF) marks as measured (10 to 17) are not changed.
+The grid must belong to the same version as the map.
 """
 import sys
 
@@ -21,6 +26,8 @@ from apply import average5, load_network, map_axes, published_regional_depth, re
 
 everywhere = "--all" in sys.argv
 args = [a for a in sys.argv[1:] if a != "--all"]
+tid = args.pop(args.index("--keep") + 1) if "--keep" in args else None
+args = [a for a in args if a != "--keep"]
 src, dst = args[:2]
 la0, la1, lo0, lo1 = map(float, args[2:6])
 weights = args[6] if len(args) > 6 else "../weights/plain_unet_1.pt"
@@ -48,6 +55,15 @@ distance = np.full(depth.shape, np.nan, "f4")
 distance[sea] = sounding_distance(np.load("data/g5.npz")["ship"], LA[sea], LO[sea])
 advised = sea & recommended(LA, distance, ours)
 use = sea if everywhere else advised
+measured = np.zeros(sea.shape, bool)
+if tid:
+    with netCDF4.Dataset(tid) as g:                     # nearest cell of the type identifier grid
+        n, y, x = map_axes(g)
+        p, q = (np.clip(np.round((v - c[0]) / (c[1] - c[0])).astype(int), 0, len(c) - 1) for v, c in ((lat[i], y), (lon[j], x)))
+        kind = np.ma.filled(g[n][p[0]:p[-1] + 1, q[0]:q[-1] + 1], 0)[np.ix_(p - p[0], q - q[0])]
+    measured = sea & (kind >= 10) & (kind <= 17)
+    print("measured points that are kept", int((use & measured).sum()))
+    use, advised = use & ~measured, advised & ~measured
 new = depth.copy()
 if use.any():
     new[use] += ours[use] - published_regional_depth(data, grid5, LA[use], LO[use])
@@ -66,5 +82,5 @@ o.close()
 print("sea points", int(sea.sum()), "recommended", int(advised.sum()), "corrected", int(use.sum()))
 if use.any():
     print("median absolute change", round(float(np.median(abs((new - depth)[use]))), 1), "m")
-if everywhere and (sea & ~advised).any():
-    print("WARNING:", int((sea & ~advised).sum()), "corrected points are outside the recommended area")
+if everywhere and (use & ~advised).any():
+    print("WARNING:", int((use & ~advised).sum()), "corrected points are outside the recommended area")

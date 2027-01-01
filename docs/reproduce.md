@@ -63,7 +63,7 @@ These are the scripts of the study as they were used, so they are short and dens
 | Squared errors per block, also for the comparisons | `block_errors.py` |
 | Blind test | `newpts.py`, `newpts2.py`, `blindpred.py`, `blinddepth.py`, `blindpub.py`, `blindscore.py` |
 | New cruises | `rawmb.py`, `pang_cells.py`, `pang_pred.py`, `pang_score.py`, `pang_nets.py` |
-| Spline, kriging, trees, regression kriging, bias | `classic*.py`, `reskrig*.py`, `rk_*.py`, `trees*.py`, `bias.py`, `pang_classic.py` |
+| Interpolation, spline, kriging, trees, regression kriging, bias | `interpolation.py`, `classic*.py`, `reskrig*.py`, `rk_*.py`, `trees*.py`, `bias.py`, `pang_classic.py` |
 | Ways of training, spread of the targets | `std_test.py`, `sm_test.py`, `nohide_test.py`, `nogaps_test.py`, `targets.py`, `targets_control.py` |
 | Latitude, oceans and settings | `ci_all.py`, `basin.py`, `northsouth.py`, `groups.py`, `match.py` |
 | One system for the whole ocean | `regional.py`, `local.py`, `fuse_prep.py`, `fuse1.py`, `system.py` |

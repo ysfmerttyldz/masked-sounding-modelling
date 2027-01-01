@@ -50,7 +50,7 @@ for name, base in (("Public test set, half B", (test == "public") & (half == "B"
             show(c, main & far & (cruise == c))
 
 # the published mean with other sources of the regional depth, and with networks trained in other ways
-OTHER = (("spline", "spline"), ("kriging", "kriging"), ("regression kriging", "regression_kriging"), ("boosted trees", "trees"))
+OTHER = (("interpolation", "interpolation"), ("spline", "spline"), ("kriging", "kriging"), ("regression kriging", "regression_kriging"), ("boosted trees", "trees"))
 TRAIN = (("plain U-Net, soundings hidden", "plain"), ("smooth map, soundings hidden", "smooth_hidden"), ("wide map, nothing hidden", "standard"),
          ("smooth map, nothing hidden", "smooth_nothing_hidden"), ("soundings, nothing hidden", "nothing_hidden"), ("plain U-Net without circles", "no_circles"))
 for name, base in (("half B", (test == "public") & (half == "B")), ("blind test", test == "blind"), ("new cruises", test == "cruises"),
